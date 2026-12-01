@@ -1,0 +1,37 @@
+{
+  "name": "compagnon-du-soir",
+  "version": "0.1.0",
+  "description": "Compagnon du soir",
+  "directories": {
+    "doc": "docs",
+    "test": "tests"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "check:dist": "node scripts/check-dist.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/RosesDurden/tyler-derniere-tentative.git"
+  },
+  "bugs": {
+    "url": "https://github.com/RosesDurden/tyler-derniere-tentative/issues"
+  },
+  "homepage": "https://github.com/RosesDurden/tyler-derniere-tentative#readme",
+  "private": "true",
+  "type": "module",
+  "dependencies": {
+    "idb": "^8.0.4"
+  },
+  "devDependencies": {
+    "fake-indexeddb": "^6.2.8",
+    "jsdom": "^29.1.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0",
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^5.1.2"
+  }
+}
