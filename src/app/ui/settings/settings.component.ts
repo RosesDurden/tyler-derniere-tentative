@@ -133,7 +133,7 @@ export class SettingsComponent implements OnInit {
     a.href = url;
     a.download = backupFilename(this.deps.now());
     a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
     this.backupMessage.set('Sauvegarde créée.');
   }
 

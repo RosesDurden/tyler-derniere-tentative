@@ -18,10 +18,13 @@ import { HelpCardComponent } from '../help/help-card.component';
         <p class="bubble" [class.coach-line]="m.role === 'coach'" [class.mine]="m.role === 'user'">{{ m.text }}</p>
         @if (m.role === 'coach') {
           <div class="feedback">
-            <button type="button" class="feedback-helped" [class.chosen]="m.feedback === 'helped'" (click)="rate(m, 'helped')">Ça m'a aidé</button>
-            <button type="button" class="feedback-annoyed" [class.chosen]="m.feedback === 'annoyed'" (click)="rate(m, 'annoyed')">Ça m'a énervé</button>
+            <button type="button" class="feedback-helped" [class.chosen]="m.feedback === 'helped'" [attr.aria-pressed]="m.feedback === 'helped'" (click)="rate(m, 'helped')">Ça m'a aidé</button>
+            <button type="button" class="feedback-annoyed" [class.chosen]="m.feedback === 'annoyed'" [attr.aria-pressed]="m.feedback === 'annoyed'" (click)="rate(m, 'annoyed')">Ça m'a énervé</button>
           </div>
         }
+      }
+      @if (offlineNote()) {
+        <p id="offline-note" class="note">(Le coach en ligne n'est pas joignable. Tu peux jeter un œil aux Réglages.)</p>
       }
       @if (waiting()) { <p class="waiting">…</p> }
       @if (crisis()) {
@@ -49,6 +52,7 @@ export class CoachComponent implements OnDestroy {
   draft = signal('');
   waiting = signal(false);
   crisis = signal(false);
+  offlineNote = signal(false);
 
   private async deliver(text: string) {
     this.waiting.set(true);
@@ -58,6 +62,7 @@ export class CoachComponent implements OnDestroy {
       const r = await sendToCoach(this.deps, this.sessionId, text, this.voiceOverride ? { voice: this.voiceOverride } : undefined);
       if (r.showCrisisCard) this.crisis.set(true);
       this.messages.update(l => [...l, r.message]);
+      this.offlineNote.set(r.usedFallback);
       this.dirty = true;
     } finally {
       this.waiting.set(false);

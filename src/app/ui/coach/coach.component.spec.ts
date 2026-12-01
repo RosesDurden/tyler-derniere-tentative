@@ -23,6 +23,34 @@ describe('CoachComponent', () => {
     expect(root.querySelector('a[href="tel:3114"]')).not.toBeNull();
   });
 
+  it("quand le coach en ligne n'est pas joignable, une ligne discrète renvoie vers les Réglages", async () => {
+    const { root, flush } = await setup(async () => { throw new AiError('auth'); });
+    expect(root.querySelector('#offline-note')).toBeNull();
+    root.querySelector<HTMLButtonElement>('#stay-with-me')!.click();
+    await flush();
+    expect(root.querySelector('#offline-note')!.textContent).toContain('Réglages');
+    expect(root.querySelector('#offline-note')!.textContent).not.toMatch(/erreur|échec|raté/i);
+  });
+
+  it("pas de mention quand le coach répond normalement", async () => {
+    const { root, flush } = await setup();
+    root.querySelector<HTMLButtonElement>('#stay-with-me')!.click();
+    await flush();
+    expect(root.querySelector('#offline-note')).toBeNull();
+  });
+
+  it('le bouton de retour choisi est visible (aria-pressed) après un toucher', async () => {
+    const { root, flush } = await setup();
+    root.querySelector<HTMLButtonElement>('#stay-with-me')!.click();
+    await flush();
+    const helped = root.querySelector<HTMLButtonElement>('.feedback-helped')!;
+    expect(helped.getAttribute('aria-pressed')).toBe('false');
+    helped.click();
+    await flush();
+    expect(root.querySelector('.feedback-helped')!.getAttribute('aria-pressed')).toBe('true');
+    expect(root.querySelector('.feedback-annoyed')!.getAttribute('aria-pressed')).toBe('false');
+  });
+
   it('« Reste avec moi » envoie le texte silencieux et affiche la réponse', async () => {
     const { deps, root, flush } = await setup();
     root.querySelector<HTMLButtonElement>('#stay-with-me')!.click();

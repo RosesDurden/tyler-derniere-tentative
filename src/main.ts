@@ -4,6 +4,7 @@ import { App } from './app/app';
 import { openAppDb } from './app/core/db';
 import { makeAsk } from './app/core/ai/client';
 import { DEPS, Deps } from './app/core/deps';
+import { renderStartupFallback } from './app/startup-fallback';
 
 async function start() {
   const db = await openAppDb();
@@ -15,4 +16,4 @@ async function start() {
   };
   await bootstrapApplication(App, { ...appConfig, providers: [...appConfig.providers, { provide: DEPS, useValue: deps }] });
 }
-start().catch(err => console.error(err));
+start().catch(() => renderStartupFallback(document.body));
