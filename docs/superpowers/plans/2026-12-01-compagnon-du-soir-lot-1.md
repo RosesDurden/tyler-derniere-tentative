@@ -25,15 +25,9 @@
 - **Journée = de 04 h 00 à 03 h 59** (un repas à 01 h appartient à la veille). **La semaine commence le lundi.**
 - Dépôt GitHub **privé**. **Aucun `git push` et aucune mise en ligne sans demande explicite de la personne.** Messages de commit : suivre l'attribution demandée par l'environnement.
 
-## Adaptation Angular (décision de la personne, 2026-12-01)
+## Choix de pile (décision de la personne, 2026-12-01)
 
-La personne a demandé Angular pour le frontend et .NET « de préférence » pour le backend. Après explication (le document approuvé dit « pas de serveur à nous »), elle a choisi **« Angular seul, sans serveur »** : aucun backend .NET dans ce lot. Conséquences, qui l'emportent sur les passages Vite / TypeScript « maison » ci-dessous :
-
-- **Pile :** Angular (composants autonomes, `@angular/service-worker` pour la PWA, routeur avec `withHashLocation()`), tests Vitest via l'exécuteur de tests d'Angular. La logique (dates, base, IA, coach, repas) reste du TypeScript pur, indépendant d'Angular.
-- **Arborescence :** `src/main.ts`, `src/router.ts` et `src/ui/*.ts` du tableau ci-dessous deviennent `src/app/**` : logique dans `src/app/core/...` (mêmes noms de fichiers : `types.ts`, `dates.ts`, `db.ts`, `persistence.ts`, `ai/client.ts`, `deps.ts`, `coach/*`, `meals/*`), écrans en composants `src/app/ui/<nom>/<nom>.component.ts`, routes dans `src/app/app.routes.ts`. `Deps` est fourni par un `InjectionToken` (`DEPS`, dans `src/app/core/deps.ts`). Les tests de logique se trouvent à côté du code (`*.spec.ts`) et gardent les mêmes noms et signatures.
-- **Écrans :** chaque `renderX(root, deps)` devient `XComponent` : mêmes identifiants (`#help-tonight`, `#stay-with-me`, `#softer`, `#api-key`, `#save-key`…), mêmes textes, mêmes comportements. Les tests d'écran utilisent `TestBed` au lieu d'un `div`.
-- **Tâche 1 :** échafaudage avec `ng new` (sans SSR) puis `ng add @angular/pwa` ; le routeur maison est remplacé par le routeur Angular (une route `**` redirige vers l'accueil, testée) ; la CSP reste dans `src/index.html` ; manifeste et icônes dans `public/`.
-- **Tâche 11 :** le build Angular produit `dist/<projet>/browser/` avec `ngsw.json` ; `scripts/check-dist.mjs` vérifie `ngsw.json` (liste de précache contenant `index.html`, un `.js` et un `.css`), `manifest.webmanifest` et les icônes.
+La personne avait demandé Angular et .NET « de préférence ». Après explication (le document approuvé dit « pas de serveur à nous », et Angular est plus lourd que nécessaire pour six écrans), elle a choisi **TypeScript simple, sans Angular ni backend .NET**. Le plan s'applique donc tel qu'écrit : Vite, TypeScript, aucun framework.
 
 ## Points de vigilance (Review Focus)
 
@@ -60,7 +54,7 @@ La spec ne dit pas ce qui arrive dans ces cas ; chacun a son test dans la tâche
 
 ---
 
-### Tâche 1 : Socle PWA et écran d'accueil
+### Task 1 : Socle PWA et écran d'accueil
 
 **Fichiers :**
 - Créer : `package.json`, `tsconfig.json`, `vite.config.ts`, `index.html`, `.gitignore`, `public/icons/icon-192.png`, `icon-512.png`, `apple-touch-icon.png` (180 px), `src/main.ts`, `src/router.ts`, `src/ui/home.ts`, `src/ui/styles.css`
@@ -106,7 +100,7 @@ git add -A && git commit -m "feat: PWA shell with home screen and strict CSP"
 
 ---
 
-### Tâche 2 : Stockage local, dates, persistance, sauvegarde
+### Task 2 : Stockage local, dates, persistance, sauvegarde
 
 **Fichiers :**
 - Créer : `src/types.ts`, `src/dates.ts`, `src/db.ts`, `src/persistence.ts`
@@ -178,7 +172,7 @@ git add src/types.ts src/dates.ts src/db.ts src/persistence.ts tests && git comm
 
 ---
 
-### Tâche 3 : Client d'IA
+### Task 3 : Client d'IA
 
 **Fichiers :**
 - Créer : `src/ai/client.ts`, `src/deps.ts`
@@ -227,7 +221,7 @@ git add src/ai src/deps.ts tests/client.test.ts && git commit -m "feat: AI clien
 
 ---
 
-### Tâche 4 : Réglages (clé, sauvegarde, stockage)
+### Task 4 : Réglages (clé, sauvegarde, stockage)
 
 **Fichiers :**
 - Créer : `src/ui/settings.ts`
@@ -270,7 +264,7 @@ git add src tests && git commit -m "feat: settings screen with key, backup and s
 
 ---
 
-### Tâche 5 : Garde-fous du coach et ressources d'aide
+### Task 5 : Garde-fous du coach et ressources d'aide
 
 **Fichiers :**
 - Créer : `src/coach/guardrails.ts`, `src/ui/help.ts`
@@ -343,7 +337,7 @@ git add src tests && git commit -m "feat: coach guardrails, crisis resources, fa
 
 ---
 
-### Tâche 6 : Conversation avec le coach
+### Task 6 : Conversation avec le coach
 
 **Fichiers :**
 - Créer : `src/coach/session.ts`, `src/ui/coach.ts`
@@ -418,7 +412,7 @@ git add src tests && git commit -m "feat: coach conversation with offline fallba
 
 ---
 
-### Tâche 7 : Mémoire et retours « ça m'a aidé / ça m'a énervé »
+### Task 7 : Mémoire et retours « ça m'a aidé / ça m'a énervé »
 
 **Fichiers :**
 - Créer : `src/coach/memory.ts`
@@ -466,7 +460,7 @@ git add src tests && git commit -m "feat: coach memory and feedback loop"
 
 ---
 
-### Tâche 8 : Journal de repas en langage naturel
+### Task 8 : Journal de repas en langage naturel
 
 **Fichiers :**
 - Créer : `src/meals/estimate.ts`, `src/ui/meals.ts`
@@ -519,7 +513,7 @@ git add src tests && git commit -m "feat: natural-language meal journal with val
 
 ---
 
-### Tâche 9 : Vue de la semaine
+### Task 9 : Vue de la semaine
 
 **Fichiers :**
 - Créer : `src/meals/week.ts`, `src/ui/week.ts`
@@ -565,7 +559,7 @@ git add src tests && git commit -m "feat: weekly view without daily scores"
 
 ---
 
-### Tâche 10 : Garde « installée », bandeau et guide du rappel
+### Task 10 : Garde « installée », bandeau et guide du rappel
 
 **Fichiers :**
 - Modifier : `src/persistence.ts` (ajout de `isStandalone`), `src/ui/settings.ts` (heure du rappel), `src/main.ts` (bandeau, route `/rappel`)
@@ -613,7 +607,7 @@ git add src tests && git commit -m "feat: install guard and evening reminder gui
 
 ---
 
-### Tâche 11 : Build hors ligne, mise en ligne privée, essai sur l'iPhone
+### Task 11 : Build hors ligne, mise en ligne privée, essai sur l'iPhone
 
 **Fichiers :**
 - Créer : `scripts/check-dist.mjs`, `README.md`
