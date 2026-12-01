@@ -1,0 +1,112 @@
+import { Component, OnInit, inject, signal } from '@angular/core';
+import { DEPS } from '../../core/deps';
+import { estimateMeal, saveMeal, parseManualKcal, MealEstimate } from '../../core/meals/estimate';
+import { dayKey } from '../../core/dates';
+import { Meal } from '../../core/types';
+
+type Stage = 'idle' | 'proposal' | 'failed' | 'manual';
+
+@Component({
+  selector: 'app-meals',
+  template: `
+    <main class="screen meals">
+      <a href="#/">← Accueil</a>
+      <h1>Repas</h1>
+
+      <textarea #box id="meal-text" rows="3" placeholder="Ce que tu as mangé, comme tu veux"
+                [value]="text()" (input)="text.set($any($event.target).value)"></textarea>
+      @if (stage() === 'idle') {
+        <button id="estimate" type="button" (click)="runEstimate()">Estimer</button>
+      }
+
+      @if (stage() === 'proposal') {
+        <section id="proposal">
+          <p>Estimation : environ {{ proposal()!.kcalMin }} – {{ proposal()!.kcalMax }} kcal</p>
+          <button id="keep" type="button" (click)="keep(box)">Garder</button>
+          <button id="correct" type="button" (click)="stage.set('manual')">Corriger</button>
+          <button id="no-numbers" type="button" (click)="noNumbers(box)">Noter sans chiffres</button>
+        </section>
+      }
+      @if (stage() === 'failed') {
+        <section id="failed">
+          <p>Je n'ai pas pu estimer ce repas. Ce n'est pas grave.</p>
+          <button id="enter-number" type="button" (click)="stage.set('manual')">Saisir un nombre</button>
+          <button id="no-numbers" type="button" (click)="noNumbers(box)">Noter sans chiffres</button>
+        </section>
+      }
+      @if (stage() === 'manual') {
+        <section id="manual">
+          <input id="manual-kcal" type="text" inputmode="numeric" placeholder="Nombre de kcal"
+                 [value]="manual()" (input)="manual.set($any($event.target).value)" />
+          <button id="save-manual" type="button" (click)="saveManual(box)">Enregistrer</button>
+          <button id="no-numbers" type="button" (click)="noNumbers(box)">Noter sans chiffres</button>
+          @if (manualError()) { <p>Entre un nombre entier entre 1 et 20000.</p> }
+        </section>
+      }
+
+      <section id="meal-list">
+        <h2>Aujourd'hui</h2>
+        @for (m of meals(); track m.id) {
+          <button type="button" class="meal-item" (click)="toggle(m.id)">
+            {{ m.text }}
+            @if (open() === m.id) {
+              <small class="detail">{{ detail(m) }}</small>
+            }
+          </button>
+        }
+      </section>
+    </main>
+  `,
+})
+export class MealsComponent implements OnInit {
+  private deps = inject(DEPS);
+  text = signal('');
+  manual = signal('');
+  manualError = signal(false);
+  stage = signal<Stage>('idle');
+  proposal = signal<MealEstimate | null>(null);
+  meals = signal<Meal[]>([]);
+  open = signal<string | null>(null);
+  waiting = signal(false);
+
+  async ngOnInit() { await this.refresh(); }
+
+  private async refresh() {
+    const today = dayKey(this.deps.now());
+    this.meals.set(await this.deps.db.listMeals(today, today));
+  }
+
+  async runEstimate() {
+    if (!this.text().trim() || this.waiting()) return;
+    this.waiting.set(true);
+    const r = await estimateMeal(this.deps, this.text());
+    this.waiting.set(false);
+    if (r.ok) { this.proposal.set(r.estimate); this.stage.set('proposal'); } else this.stage.set('failed');
+  }
+
+  detail(m: Meal) {
+    return m.kcalMin == null ? 'Noté sans chiffres' : m.kcalMin === m.kcalMax ? `environ ${m.kcalMin} kcal` : `environ ${m.kcalMin} – ${m.kcalMax} kcal`;
+  }
+
+  toggle(id: string) { this.open.update(o => (o === id ? null : id)); }
+
+  private reset(box: HTMLTextAreaElement) {
+    this.text.set(''); box.value = ''; this.manual.set(''); this.manualError.set(false);
+    this.proposal.set(null); this.stage.set('idle');
+  }
+
+  private async store(box: HTMLTextAreaElement, kcal: MealEstimate | null) {
+    await saveMeal(this.deps, this.text(), kcal);
+    this.reset(box);
+    await this.refresh();
+  }
+
+  async keep(box: HTMLTextAreaElement) { await this.store(box, this.proposal()); }
+  async noNumbers(box: HTMLTextAreaElement) { if (this.text().trim()) await this.store(box, null); }
+
+  async saveManual(box: HTMLTextAreaElement) {
+    const n = parseManualKcal(this.manual());
+    if (n === null) { this.manualError.set(true); return; }
+    await this.store(box, { kcalMin: n, kcalMax: n });
+  }
+}

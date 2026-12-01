@@ -11,7 +11,7 @@ async function setup(storagePersist: boolean | undefined = true) {
   const fixture: ComponentFixture<SettingsComponent> = TestBed.createComponent(SettingsComponent);
   await fixture.whenStable();
   const root = fixture.nativeElement as HTMLElement;
-  const flush = async () => { await fixture.whenStable(); await new Promise(r => setTimeout(r)); await fixture.whenStable(); };
+  const flush = async () => { await fixture.whenStable(); await new Promise(r => setTimeout(r, 40)); await fixture.whenStable(); };
   await flush();
   return { deps, fixture, root, flush };
 }

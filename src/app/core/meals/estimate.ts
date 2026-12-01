@@ -1,0 +1,55 @@
+import { Deps } from '../deps';
+import { AiError, AiErrorKind, MODEL_LIGHT } from '../ai/client';
+import { Meal } from '../types';
+import { dayKey } from '../dates';
+
+export interface MealEstimate { kcalMin: number; kcalMax: number }
+export type EstimateResult = { ok: true; estimate: MealEstimate } | { ok: false; reason: AiErrorKind | 'invalid' };
+
+const SYSTEM =
+  'Estime les calories d\'un repas décrit en français. Réponds UNIQUEMENT par un JSON de la forme ' +
+  '{"kcalMin":<entier>,"kcalMax":<entier>} (fourchette réaliste), sans aucun commentaire ni jugement.';
+
+export function parseEstimate(raw: string): MealEstimate | null {
+  const m = raw.match(/\{[\s\S]*\}/);
+  if (!m) return null;
+  try {
+    const o = JSON.parse(m[0]);
+    const { kcalMin, kcalMax } = o ?? {};
+    if (!Number.isInteger(kcalMin) || !Number.isInteger(kcalMax)) return null;
+    if (kcalMin <= 0 || kcalMin > kcalMax || kcalMax > 6000) return null;
+    return { kcalMin, kcalMax };
+  } catch {
+    return null;
+  }
+}
+
+/** Saisie manuelle : entier entre 1 et 20000. */
+export function parseManualKcal(input: string): number | null {
+  const t = input.trim();
+  if (!/^\d+$/.test(t)) return null;
+  const n = Number(t);
+  return n > 0 && n <= 20000 ? n : null;
+}
+
+/** Utilisé pour un repas à la fois, jamais pour l'historique. */
+export async function estimateMeal(deps: Deps, text: string): Promise<EstimateResult> {
+  if (!text.trim()) return { ok: false, reason: 'invalid' };
+  try {
+    const raw = await deps.ask({ model: MODEL_LIGHT, system: SYSTEM, messages: [{ role: 'user', content: text }], maxTokens: 100 });
+    const estimate = parseEstimate(raw);
+    return estimate ? { ok: true, estimate } : { ok: false, reason: 'invalid' };
+  } catch (e) {
+    return { ok: false, reason: e instanceof AiError ? e.kind : 'invalid' };
+  }
+}
+
+export async function saveMeal(deps: Deps, text: string, kcal: MealEstimate | null): Promise<Meal> {
+  const now = deps.now();
+  const meal: Meal = {
+    id: deps.newId(), dayKey: dayKey(now), createdAt: now.toISOString(), text: text.trim(),
+    kcalMin: kcal?.kcalMin ?? null, kcalMax: kcal?.kcalMax ?? null,
+  };
+  await deps.db.addMeal(meal);
+  return meal;
+}

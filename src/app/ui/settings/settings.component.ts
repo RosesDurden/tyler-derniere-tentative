@@ -30,9 +30,9 @@ const VOICE_OPTIONS: { id: VoiceId; label: string }[] = [
 
       <section>
         <h2>Clé d'accès</h2>
-        <input id="api-key" type="password" autocomplete="off" placeholder="Colle ta clé ici"
+        <input #keyBox id="api-key" type="password" autocomplete="off" placeholder="Colle ta clé ici"
                [value]="keyInput()" (input)="keyInput.set($any($event.target).value)" />
-        <button id="save-key" type="button" (click)="saveKey()">Enregistrer</button>
+        <button id="save-key" type="button" (click)="saveKey(keyBox)">Enregistrer</button>
         @if (maskedKey()) { <p>Clé enregistrée (…{{ maskedKey() }})</p> }
         <button id="test-connection" type="button" (click)="testConnection()">Tester la connexion</button>
         @if (testResult()) { <p id="test-result">{{ testResult() }}</p> }
@@ -84,11 +84,12 @@ export class SettingsComponent implements OnInit {
     this.storageProtected.set(await requestPersistence());
   }
 
-  async saveKey() {
+  async saveKey(box: HTMLInputElement) {
     const key = this.keyInput().trim();
     if (!key) return;
     await this.deps.db.saveSettings({ apiKey: key });
     this.keyInput.set('');
+    box.value = '';
     this.maskedKey.set(key.slice(-4));
   }
 
