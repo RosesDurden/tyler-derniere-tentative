@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { GUARDRAILS, STATIC_OPENING, FALLBACK_COACH_MESSAGES, VOICES, CRISIS_RESOURCE, detectCrisis, buildCoachSystem } from './guardrails';
+import { CRISIS_FALLBACK_MESSAGE, GUARDRAILS, STATIC_OPENING, FALLBACK_COACH_MESSAGES, VOICES, CRISIS_RESOURCE, detectCrisis, buildCoachSystem } from './guardrails';
 import { HelpCardComponent } from '../../ui/help/help-card.component';
 import { HomeComponent } from '../../ui/home/home.component';
 import { provideRouter } from '@angular/router';
@@ -29,6 +29,25 @@ describe('guardrails', () => {
       expect(m).not.toMatch(/ventre|main sur/i);
       expect(m).not.toMatch(/\bseule?s?\b/i);
     }
+  });
+  it.each([
+    'je veux disparaître', 'je pense à me couper', 'me scarifier', 'me foutre en l\'air',
+    'j\'en peux plus de vivre', 'je veux plus me réveiller', 'je vais me faire vomir',
+  ])('détecte la crise : %s', t => expect(detectCrisis(t)).toBe(true));
+  it('ne détecte pas une phrase ordinaire', () => expect(detectCrisis('j\'ai mangé des pâtes et je vais me coucher')).toBe(false));
+  it('une voix inconnue ne fait pas échouer buildCoachSystem', () => {
+    expect(() => buildCoachSystem(null, 'joker' as any)).not.toThrow();
+    expect(buildCoachSystem(null, 'joker' as any)).toContain(VOICES.batman.style);
+  });
+  it('une consigne interdit les comportements compensatoires', () => {
+    const all = GUARDRAILS.join(' ').toLowerCase();
+    expect(all).toContain('vomi');
+    expect(all).toContain('jeûn');
+  });
+  it('le repli de crise cite le 3114 et une personne de confiance, sans jugement', () => {
+    expect(CRISIS_FALLBACK_MESSAGE).toContain('3114');
+    expect(CRISIS_FALLBACK_MESSAGE).toContain('personne de confiance');
+    expect(CRISIS_FALLBACK_MESSAGE).not.toMatch(/raté|craqu|échec|faute|tu dois|\bseule?\b/i);
   });
   it('les consignes couvrent les idées de la spec', () => {
     const all = GUARDRAILS.join(' ').toLowerCase();

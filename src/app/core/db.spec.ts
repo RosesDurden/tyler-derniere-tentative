@@ -71,6 +71,41 @@ describe('AppDb', () => {
     expect(await db.getSettings()).toEqual({ apiKey: 'sk-keep', reminderTime: '22:00', voice: 'doux' });
     expect((await db.getMemory())!.summary).toBe('m');
   });
+  describe('sauvegarde invalide : rien n\'est effacé', () => {
+    const good = () => ({
+      version: 1 as const, exportedAt: 'x', reminderTime: '22:00', voice: 'doux' as const,
+      messages: [msg('new', 's9', '2026-12-02T20:00:00.000Z')], meals: [meal('new', '2026-12-02')], memory: null,
+    });
+    const bad: [string, (b: any) => void][] = [
+      ['messages absent', b => { delete b.messages; }],
+      ['repas sans id', b => { delete b.meals[0].id; }],
+      ['rôle de message inconnu', b => { b.messages[0].role = 'robot'; }],
+      ['kcal négatif', b => { b.meals[0].kcalMin = -5; }],
+      ['voix inconnue', b => { b.voice = 'joker'; }],
+      ['heure de rappel invalide', b => { b.reminderTime = '25:99'; }],
+      ['mémoire mal formée', b => { b.memory = { summary: 3 }; }],
+    ];
+    it.each(bad)('%s', async (_name, breakIt) => {
+      await db.addMeal(meal('old', '2026-12-01'));
+      await db.addMessage(msg('old', 's1', '2026-12-01T20:00:00.000Z'));
+      await db.saveMemory('garde-moi', new Date(2026, 11, 1));
+      const b = good(); breakIt(b);
+      await expect(db.importAll(b as any)).rejects.toThrow();
+      expect((await db.listMeals('2026-12-01', '2026-12-01')).map(m => m.id)).toEqual(['old']);
+      expect((await db.listSessionMessages('s1')).length).toBe(1);
+      expect((await db.getMemory())!.summary).toBe('garde-moi');
+    });
+    it('une sauvegarde exportée est toujours acceptée', async () => {
+      await db.addMeal(meal('m1', '2026-12-01'));
+      await db.saveSettings({ reminderTime: '21:30' });
+      await db.importAll(await db.exportAll());
+      expect((await db.listMeals('2026-12-01', '2026-12-01')).length).toBe(1);
+    });
+  });
+  it('une voix inconnue en base revient à la voix par défaut', async () => {
+    await db.saveSettings({ voice: 'joker' as any });
+    expect((await db.getSettings()).voice).toBe('batman');
+  });
   it('importAll rejette une version inconnue', async () => {
     await expect(db.importAll({ version: 99 } as any)).rejects.toThrow('backup-version');
   });

@@ -5,6 +5,7 @@ export const GUARDRAILS: readonly string[] = [
   'Ne rends jamais de verdict : ni « raté », ni « craqué », ni note, ni bilan de réussite ou d\'échec.',
   'Ne donne aucun conseil de restriction alimentaire et ne fais aucun commentaire sur le poids ou le corps de la personne.',
   'Ne te présente jamais comme un thérapeute ou un soignant : tu es un compagnon.',
+  'Ne suggère, n\'approuve et ne décris jamais de comportement compensatoire : vomissement, jeûne, excès de sport pour « se rattraper », laxatifs.',
   'Rappelle rarement, et sans insister, qu\'un soutien humain existe.',
   'Si la personne évoque des idées de se faire du mal, oriente-la sans discours vers le 3114 (France, gratuit, 24 h/24) et vers une personne de confiance.',
   'Ton doux, phrases courtes, ne demande aucun effort à la personne ; réponds toujours en français.',
@@ -19,6 +20,9 @@ export const FALLBACK_COACH_MESSAGES: readonly string[] = [
   'Je n\'arrive pas à te répondre comme je voudrais pour l\'instant, mais je reste avec toi. On peut simplement rester là un moment.',
   'Ce que tu ressens est difficile, et c\'est permis. Un verre d\'eau, quelques respirations lentes si tu en as envie : c\'est déjà beaucoup.',
 ];
+
+export const CRISIS_FALLBACK_MESSAGE =
+  'Ce que tu écris compte beaucoup pour moi. Si tu penses à te faire du mal, tu peux appeler le 3114 (gratuit, 24 h/24), ou en parler à une personne de confiance. Je reste avec toi.';
 
 export const VOICES: Record<VoiceId, { label: string; style: string }> = {
   doux: {
@@ -43,14 +47,17 @@ export function buildCoachSystem(memorySummary: string | null, voice: VoiceId = 
   const lines = [
     'Tu es un compagnon du soir pour une personne qui traverse des soirées difficiles.',
     ...GUARDRAILS,
-    VOICES[voice].style,
+    (VOICES[voice] ?? VOICES.batman).style,
     'Important : la voix ne change que le style ; les consignes passent avant. Aucun long extrait de film, jamais un mot sur le physique des acteurs, jamais de comparaison avec un personnage ou un corps idéal.',
   ];
   if (memorySummary) lines.push(`Ce que tu sais de la personne : ${memorySummary}`);
   return lines.join('\n');
 }
 
-const CRISIS_PATTERNS = [/mourir/, /suicid/, /en finir/, /me (faire du mal|tuer|blesser)/, /plus (envie de )?vivre/];
+const CRISIS_PATTERNS = [
+  /mourir/, /suicid/, /en finir/, /disparaitre/, /plus (envie de |de )?vivre/, /plus me reveiller/,
+  /me (faire du mal|tuer|blesser|couper|scarifier|pendre|faire vomir)/, /foutre en l.?air/, /veines/,
+];
 
 /** Se tromper vers l'affichage de la carte est voulu : elle est douce. */
 export function detectCrisis(text: string): boolean {

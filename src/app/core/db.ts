@@ -1,5 +1,5 @@
 import { openDB, IDBPDatabase } from 'idb';
-import { Backup, ChatMessage, ID, Meal, MemoryNote, Settings } from './types';
+import { Backup, ChatMessage, ID, Meal, MemoryNote, Settings, VOICE_IDS } from './types';
 
 export interface AppDb {
   getSettings(): Promise<Settings>;
@@ -19,6 +19,28 @@ export interface AppDb {
 
 const DEFAULTS: Settings = { apiKey: null, reminderTime: null, voice: 'batman' };
 
+const isStr = (v: unknown): v is string => typeof v === 'string' && v.length > 0;
+const isKcal = (v: unknown) => v === null || (Number.isInteger(v) && (v as number) > 0);
+const isObj = (v: unknown): v is any => typeof v === 'object' && v !== null;
+
+/** Vérifie toute la forme avant de toucher à la base : une sauvegarde abîmée ne doit rien effacer. */
+export function validateBackup(b: any): asserts b is Backup {
+  if (!isObj(b) || b.version !== 1) throw new Error('backup-version');
+  const bad = () => { throw new Error('backup-invalid'); };
+  if (b.reminderTime !== null && !(typeof b.reminderTime === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(b.reminderTime))) bad();
+  if (!(VOICE_IDS as readonly unknown[]).includes(b.voice)) bad();
+  if (!Array.isArray(b.messages) || !Array.isArray(b.meals)) bad();
+  for (const m of b.messages) {
+    if (!isObj(m) || !isStr(m.id) || !isStr(m.sessionId) || !isStr(m.createdAt) || typeof m.text !== 'string'
+      || (m.role !== 'user' && m.role !== 'coach') || (m.feedback !== undefined && m.feedback !== 'helped' && m.feedback !== 'annoyed')) bad();
+  }
+  for (const m of b.meals) {
+    if (!isObj(m) || !isStr(m.id) || !isStr(m.dayKey) || !isStr(m.createdAt) || typeof m.text !== 'string'
+      || !isKcal(m.kcalMin) || !isKcal(m.kcalMax)) bad();
+  }
+  if (b.memory !== null && b.memory !== undefined && !(isObj(b.memory) && typeof b.memory.summary === 'string' && typeof b.memory.updatedAt === 'string')) bad();
+}
+
 export async function openAppDb(name = 'compagnon'): Promise<AppDb> {
   const db: IDBPDatabase = await openDB(name, 1, {
     upgrade(d) {
@@ -30,7 +52,11 @@ export async function openAppDb(name = 'compagnon'): Promise<AppDb> {
   });
 
   const getSettings = async (): Promise<Settings> =>
-    ({ ...DEFAULTS, ...((await db.get('settings', 'main')) ?? {}) });
+  {
+    const s = { ...DEFAULTS, ...((await db.get('settings', 'main')) ?? {}) };
+    if (!(VOICE_IDS as readonly unknown[]).includes(s.voice)) s.voice = DEFAULTS.voice;
+    return s;
+  };
 
   const sortMessages = (l: ChatMessage[]) =>
     l.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
@@ -78,7 +104,7 @@ export async function openAppDb(name = 'compagnon'): Promise<AppDb> {
       };
     },
     async importAll(b) {
-      if (!b || b.version !== 1) throw new Error('backup-version');
+      validateBackup(b);
       const tx = db.transaction(['messages', 'meals', 'memory', 'settings'], 'readwrite');
       await tx.objectStore('messages').clear();
       await tx.objectStore('meals').clear();

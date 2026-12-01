@@ -1,7 +1,7 @@
 import { makeTestDeps } from '../../testing/helpers';
 import { sendToCoach, SILENT_USER_TEXT, HISTORY_WINDOW } from './session';
 import { AiError } from '../ai/client';
-import { FALLBACK_COACH_MESSAGES, VOICES } from './guardrails';
+import { CRISIS_FALLBACK_MESSAGE, FALLBACK_COACH_MESSAGES, VOICES } from './guardrails';
 import { ChatMessage } from '../types';
 
 describe('sendToCoach', () => {
@@ -54,6 +54,34 @@ describe('sendToCoach', () => {
     deps.ask.mockRejectedValue(new AiError('network'));
     expect((await sendToCoach(deps, 's1', 'JE VEUX MOURIR')).showCrisisCard).toBe(true);
     expect((await sendToCoach(deps, 's1', 'bonsoir')).showCrisisCard).toBe(false);
+  });
+
+  it('en cas de crise : voix douce pour cette réponse et pour la suite de la session', async () => {
+    const deps = await makeTestDeps();
+    await deps.db.saveSettings({ voice: 'tyler' });
+    await sendToCoach(deps, 's1', 'je veux mourir');
+    expect(deps.ask.mock.calls[0][0].system).toContain(VOICES.doux.style);
+    expect(deps.ask.mock.calls[0][0].system).not.toContain(VOICES.tyler.style);
+    await sendToCoach(deps, 's1', 'merci');
+    expect(deps.ask.mock.calls[1][0].system).toContain(VOICES.doux.style);
+    await sendToCoach(deps, 's2', 'salut');
+    expect(deps.ask.mock.calls[2][0].system).toContain(VOICES.tyler.style);
+  });
+
+  it('crise sans IA : message de repli de crise', async () => {
+    const deps = await makeTestDeps();
+    deps.ask.mockRejectedValue(new AiError('network'));
+    const r = await sendToCoach(deps, 's1', 'je veux mourir');
+    expect(r.message.text).toBe(CRISIS_FALLBACK_MESSAGE);
+    expect(r.usedFallback).toBe(true);
+  });
+
+  it('une panne de la base ne laisse jamais le coach muet', async () => {
+    const deps = await makeTestDeps();
+    vi.spyOn(deps.db, 'getMemory').mockRejectedValue(new Error('idb perdu'));
+    const r = await sendToCoach(deps, 's1', 'bonsoir');
+    expect(r.usedFallback).toBe(true);
+    expect(FALLBACK_COACH_MESSAGES).toContain(r.message.text);
   });
 
   it('utilise la voix des réglages ; opts.voice la remplace', async () => {
