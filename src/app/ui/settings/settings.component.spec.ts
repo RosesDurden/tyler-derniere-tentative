@@ -115,3 +115,21 @@ describe('SettingsComponent', () => {
     expect((await deps.db.listMeals('2026-12-01', '2026-12-01')).length).toBe(0);
   });
 });
+
+describe('SettingsComponent — mémoire du coach', () => {
+  it('affiche le résumé en lecture seule et « Effacer » le vide', async () => {
+    const deps = await makeTestDeps();
+    await deps.db.saveMemory('Aime marcher le soir.', deps.now());
+    TestBed.configureTestingModule({ imports: [SettingsComponent], providers: [{ provide: DEPS, useValue: deps }] });
+    const fixture = TestBed.createComponent(SettingsComponent);
+    const wait = async () => { await fixture.whenStable(); await new Promise(r => setTimeout(r, 40)); await fixture.whenStable(); };
+    await wait();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.textContent).toContain('Ce dont le coach se souvient');
+    expect(root.textContent).toContain('Aime marcher le soir.');
+    root.querySelector<HTMLButtonElement>('#clear-memory')!.click();
+    await wait();
+    expect(await deps.db.getMemory()).toBeNull();
+    expect(root.textContent).not.toContain('Aime marcher le soir.');
+  });
+});

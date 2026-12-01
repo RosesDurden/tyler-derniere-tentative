@@ -77,3 +77,40 @@ describe('CoachComponent', () => {
     expect(deps.ask.mock.calls[2][0].system).not.toContain(VOICES.tyler.style);
   });
 });
+
+describe('CoachComponent — retours et mémoire', () => {
+  async function chat() {
+    const ctx = await setup();
+    ctx.root.querySelector<HTMLButtonElement>('#stay-with-me')!.click();
+    await ctx.flush();
+    return ctx;
+  }
+  it("les boutons « Ça m'a aidé » / « Ça m'a énervé » enregistrent le retour, et un second appui le change", async () => {
+    const { deps, root, flush } = await chat();
+    const coachId = (await deps.db.listSessionMessages(deps.ask.mock.calls.length ? (await (async () => {
+      return (await deps.db.exportAll()).messages[0].sessionId; })()) : ''))[1].id;
+    root.querySelector<HTMLButtonElement>('.feedback-helped')!.click();
+    await flush();
+    expect((await deps.db.exportAll()).messages.find(m => m.id === coachId)!.feedback).toBe('helped');
+    root.querySelector<HTMLButtonElement>('.feedback-annoyed')!.click();
+    await flush();
+    expect((await deps.db.exportAll()).messages.find(m => m.id === coachId)!.feedback).toBe('annoyed');
+  });
+  it('quitter l\'écran déclenche updateMemory une seule fois par session', async () => {
+    const ctx = await setup();
+    ctx.root.querySelector<HTMLButtonElement>('#stay-with-me')!.click();
+    await ctx.flush();
+    const before = ctx.deps.ask.mock.calls.length;
+    document.dispatchEvent(new Event('visibilitychange')); // pas caché : rien
+    TestBed.resetTestingModule(); // détruit le composant
+    await new Promise(r => setTimeout(r, 80));
+    const memoryCalls = ctx.deps.ask.mock.calls.slice(before).filter(c => c[0].model === 'claude-haiku-5-5');
+    expect(memoryCalls.length).toBe(1);
+  });
+  it("ne met pas la mémoire à jour si la personne n'a rien écrit", async () => {
+    const ctx = await setup();
+    TestBed.resetTestingModule();
+    await new Promise(r => setTimeout(r, 50));
+    expect(ctx.deps.ask).not.toHaveBeenCalled();
+  });
+});

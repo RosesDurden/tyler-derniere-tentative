@@ -48,6 +48,12 @@ const VOICE_OPTIONS: { id: VoiceId; label: string }[] = [
       </section>
 
       <section>
+        <h2>Ce dont le coach se souvient</h2>
+        @if (memory()) { <p id="memory-text">{{ memory() }}</p> } @else { <p>Rien pour l'instant.</p> }
+        <button id="clear-memory" type="button" (click)="clearMemory()">Effacer</button>
+      </section>
+
+      <section>
         <h2>Tes données</h2>
         <p id="storage-status">{{ storageProtected() === null ? '' : storageProtected() ? 'Stockage protégé' : 'Stockage non protégé : pense à exporter' }}</p>
         <button id="export" type="button" (click)="exportData()">Exporter une sauvegarde</button>
@@ -68,10 +74,12 @@ export class SettingsComponent implements OnInit {
   voice = signal<VoiceId>('batman');
   storageProtected = signal<boolean | null>(null);
   backupMessage = signal('');
+  memory = signal<string | null>(null);
 
   async ngOnInit() {
     const s = await this.deps.db.getSettings();
     this.voice.set(s.voice);
+    this.memory.set((await this.deps.db.getMemory())?.summary ?? null);
     this.maskedKey.set(s.apiKey ? s.apiKey.slice(-4) : null);
     this.storageProtected.set(await requestPersistence());
   }
@@ -92,6 +100,11 @@ export class SettingsComponent implements OnInit {
     } catch (e) {
       this.testResult.set(describeAiError(e instanceof AiError ? e.kind : 'bad-response'));
     }
+  }
+
+  async clearMemory() {
+    await this.deps.db.saveMemory('', this.deps.now());
+    this.memory.set(null);
   }
 
   async setVoice(v: VoiceId) {

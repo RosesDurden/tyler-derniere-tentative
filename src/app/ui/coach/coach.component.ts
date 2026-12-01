@@ -1,4 +1,5 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, OnDestroy, inject, signal } from '@angular/core';
+import { updateMemory } from '../../core/coach/memory';
 import { DEPS } from '../../core/deps';
 import { sendToCoach, SILENT_USER_TEXT } from '../../core/coach/session';
 import { STATIC_OPENING } from '../../core/coach/guardrails';
@@ -15,6 +16,12 @@ import { HelpCardComponent } from '../help/help-card.component';
 
       @for (m of messages(); track m.id) {
         <p class="bubble" [class.coach-line]="m.role === 'coach'" [class.mine]="m.role === 'user'">{{ m.text }}</p>
+        @if (m.role === 'coach') {
+          <div class="feedback">
+            <button type="button" class="feedback-helped" [class.chosen]="m.feedback === 'helped'" (click)="rate(m, 'helped')">Ça m'a aidé</button>
+            <button type="button" class="feedback-annoyed" [class.chosen]="m.feedback === 'annoyed'" (click)="rate(m, 'annoyed')">Ça m'a énervé</button>
+          </div>
+        }
       }
       @if (waiting()) { <p class="waiting">…</p> }
       @if (crisis()) {
@@ -33,7 +40,7 @@ import { HelpCardComponent } from '../help/help-card.component';
     </main>
   `,
 })
-export class CoachComponent {
+export class CoachComponent implements OnDestroy {
   private deps = inject(DEPS);
   private sessionId = this.deps.newId();
   private voiceOverride: VoiceId | undefined;
@@ -51,9 +58,22 @@ export class CoachComponent {
       const r = await sendToCoach(this.deps, this.sessionId, text, this.voiceOverride ? { voice: this.voiceOverride } : undefined);
       if (r.showCrisisCard) this.crisis.set(true);
       this.messages.update(l => [...l, r.message]);
+      this.dirty = true;
     } finally {
       this.waiting.set(false);
     }
+  }
+
+  private dirty = false;
+  private onHidden = () => { if (document.visibilityState === 'hidden') this.flushMemory(); };
+  constructor() { document.addEventListener('visibilitychange', this.onHidden); }
+  ngOnDestroy() { document.removeEventListener('visibilitychange', this.onHidden); this.flushMemory(); }
+  private flushMemory() { if (!this.dirty) return; this.dirty = false; void updateMemory(this.deps, this.sessionId); }
+
+  async rate(m: ChatMessage, feedback: 'helped' | 'annoyed') {
+    await this.deps.db.setFeedback(m.id, feedback);
+    this.messages.update(l => l.map(x => x.id === m.id ? { ...x, feedback } : x));
+    this.dirty = true;
   }
 
   async send(box: HTMLTextAreaElement) {
