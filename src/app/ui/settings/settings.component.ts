@@ -48,6 +48,12 @@ const VOICE_OPTIONS: { id: VoiceId; label: string }[] = [
       </section>
 
       <section>
+        <h2>Rappel du soir</h2>
+        <input id="reminder-time" type="time" [value]="reminderTime()" (change)="setReminder($any($event.target).value)" />
+        <a href="#/rappel">Créer le rappel (guide pas à pas)</a>
+      </section>
+
+      <section>
         <h2>Ce dont le coach se souvient</h2>
         @if (memory()) { <p id="memory-text">{{ memory() }}</p> } @else { <p>Rien pour l'instant.</p> }
         <button id="clear-memory" type="button" (click)="clearMemory()">Effacer</button>
@@ -75,10 +81,12 @@ export class SettingsComponent implements OnInit {
   storageProtected = signal<boolean | null>(null);
   backupMessage = signal('');
   memory = signal<string | null>(null);
+  reminderTime = signal('');
 
   async ngOnInit() {
     const s = await this.deps.db.getSettings();
     this.voice.set(s.voice);
+    this.reminderTime.set(s.reminderTime ?? '');
     this.memory.set((await this.deps.db.getMemory())?.summary ?? null);
     this.maskedKey.set(s.apiKey ? s.apiKey.slice(-4) : null);
     this.storageProtected.set(await requestPersistence());
@@ -106,6 +114,11 @@ export class SettingsComponent implements OnInit {
   async clearMemory() {
     await this.deps.db.saveMemory('', this.deps.now());
     this.memory.set(null);
+  }
+
+  async setReminder(v: string) {
+    this.reminderTime.set(v);
+    await this.deps.db.saveSettings({ reminderTime: v || null });
   }
 
   async setVoice(v: VoiceId) {

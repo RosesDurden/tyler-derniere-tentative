@@ -7,3 +7,16 @@ export async function requestPersistence(): Promise<boolean> {
     return false;
   }
 }
+
+export interface StandaloneEnv {
+  matchMedia?: (q: string) => { matches: boolean };
+  navigator?: { standalone?: boolean };
+}
+
+/** Vrai si l'app tourne depuis l'icône de l'écran d'accueil (et non dans Safari). */
+export function isStandalone(env: StandaloneEnv = { matchMedia: globalThis.matchMedia?.bind(globalThis), navigator: globalThis.navigator as { standalone?: boolean } }): boolean {
+  try {
+    if (env.matchMedia?.('(display-mode: standalone)').matches) return true;
+  } catch { /* ignore */ }
+  return env.navigator?.standalone === true;
+}

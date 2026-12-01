@@ -16,3 +16,12 @@ html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--fg
 .footer-links { display: flex; gap: 1.5rem; margin-top: 3rem; }
 .footer-links a, a { color: var(--soft); }
 button, input, textarea, select { font: inherit; }
+.install-banner { padding: calc(0.75rem + env(safe-area-inset-top)) 1.25rem 0.75rem; background: var(--card); font-size: 0.9rem; }
+.help-card { margin-top: 2rem; font-size: 0.9rem; color: var(--soft); }
+.quiet { font-size: 0.85rem; opacity: 0.8; }
+textarea, input[type=text], input[type=password], input[type=time], select { width: 100%; padding: 0.75rem; border-radius: 0.75rem; border: 0; background: var(--card); color: var(--fg); }
+button { padding: 0.75rem 1rem; border-radius: 0.75rem; border: 0; background: var(--card); color: var(--fg); margin: 0.25rem 0.25rem 0.25rem 0; }
+.bubble { padding: 0.75rem 1rem; border-radius: 1rem; background: var(--card); margin: 0; }
+.bubble.mine { align-self: flex-end; background: transparent; border: 1px solid var(--card); }
+.meal-item, .day-item { display: block; width: 100%; text-align: left; }
+small { display: block; opacity: 0.8; }
