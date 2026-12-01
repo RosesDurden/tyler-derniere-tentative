@@ -1,0 +1,79 @@
+import { TestBed } from '@angular/core/testing';
+import { CoachComponent } from './coach.component';
+import { DEPS } from '../../core/deps';
+import { AiError } from '../../core/ai/client';
+import { FALLBACK_COACH_MESSAGES, STATIC_OPENING, VOICES } from '../../core/coach/guardrails';
+import { makeTestDeps, type } from '../../testing/helpers';
+
+async function setup(ask?: any) {
+  const deps = await makeTestDeps(ask);
+  TestBed.configureTestingModule({ imports: [CoachComponent], providers: [{ provide: DEPS, useValue: deps }] });
+  const fixture = TestBed.createComponent(CoachComponent);
+  await fixture.whenStable();
+  const root = fixture.nativeElement as HTMLElement;
+  const flush = async () => { await fixture.whenStable(); await new Promise(r => setTimeout(r, 40)); await fixture.whenStable(); };
+  return { deps, root, flush };
+}
+
+describe('CoachComponent', () => {
+  it("affiche tout de suite STATIC_OPENING, « Reste avec moi » et le lien d'aide, sans attendre l'IA", async () => {
+    const { root } = await setup(() => new Promise<string>(() => {}));
+    expect(root.textContent).toContain(STATIC_OPENING);
+    expect(root.querySelector('#stay-with-me')).not.toBeNull();
+    expect(root.querySelector('a[href="tel:3114"]')).not.toBeNull();
+  });
+
+  it('« Reste avec moi » envoie le texte silencieux et affiche la réponse', async () => {
+    const { deps, root, flush } = await setup();
+    root.querySelector<HTMLButtonElement>('#stay-with-me')!.click();
+    await flush();
+    expect(deps.ask.mock.calls[0][0].messages.at(-1).content).toContain("pas de mots");
+    expect(root.textContent).toContain('Je suis là.');
+  });
+
+  it("« Reste avec moi » affiche le repli doux si l'IA échoue (jamais un écran vide)", async () => {
+    const { root, flush } = await setup(async () => { throw new AiError('network'); });
+    root.querySelector<HTMLButtonElement>('#stay-with-me')!.click();
+    await flush();
+    expect(FALLBACK_COACH_MESSAGES.some(m => root.textContent!.includes(m))).toBe(true);
+    expect(root.querySelector('a[href="tel:3114"]')).not.toBeNull();
+  });
+
+  it("un message de détresse fait apparaître la carte d'aide", async () => {
+    const { root, flush } = await setup();
+    expect(root.querySelector('#crisis-card')).toBeNull();
+    type(root.querySelector<HTMLTextAreaElement>('#coach-input')!, 'JE VEUX MOURIR');
+    root.querySelector<HTMLButtonElement>('#send')!.click();
+    await flush();
+    expect(root.querySelector('#crisis-card')).not.toBeNull();
+  });
+
+  it('envoyer vide ne fait rien ; le champ est vidé après envoi', async () => {
+    const { deps, root, flush } = await setup();
+    root.querySelector<HTMLButtonElement>('#send')!.click();
+    await flush();
+    expect(deps.ask).not.toHaveBeenCalled();
+    const input = root.querySelector<HTMLTextAreaElement>('#coach-input')!;
+    type(input, 'bonsoir');
+    root.querySelector<HTMLButtonElement>('#send')!.click();
+    await flush();
+    expect(input.value).toBe('');
+  });
+
+  it('« Plus doucement » repasse en voix douce pour la suite de la séance, en un seul toucher', async () => {
+    const { deps, root, flush } = await setup();
+    await deps.db.saveSettings({ voice: 'tyler' });
+    type(root.querySelector<HTMLTextAreaElement>('#coach-input')!, 'salut');
+    root.querySelector<HTMLButtonElement>('#send')!.click();
+    await flush();
+    expect(deps.ask.mock.calls[0][0].system).toContain(VOICES.tyler.style);
+    root.querySelector<HTMLButtonElement>('#softer')!.click();
+    await flush();
+    expect(deps.ask.mock.calls[1][0].system).toContain(VOICES.doux.style);
+    expect(deps.ask.mock.calls[1][0].system).not.toContain(VOICES.tyler.style);
+    type(root.querySelector<HTMLTextAreaElement>('#coach-input')!, 'encore');
+    root.querySelector<HTMLButtonElement>('#send')!.click();
+    await flush();
+    expect(deps.ask.mock.calls[2][0].system).not.toContain(VOICES.tyler.style);
+  });
+});
