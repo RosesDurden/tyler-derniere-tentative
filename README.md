@@ -1,59 +1,51 @@
-# Compagnon
+# Compagnon du soir
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 21.2.31.
+Application web installable (PWA) pour iPhone : un bouton « Ça ne va pas ce soir » qui ouvre un coach doux et qui se souvient, un journal de repas en langage naturel et une vue de la semaine. Tout est stocké sur le téléphone (IndexedDB). Pas de serveur à nous : seules les requêtes vers l'API d'IA partent du navigateur.
 
-## Development server
+Conception : [docs/superpowers/specs/2026-12-01-compagnon-du-soir-design.md](docs/superpowers/specs/2026-12-01-compagnon-du-soir-design.md) · Plan : [docs/superpowers/plans/2026-12-01-compagnon-du-soir-lot-1.md](docs/superpowers/plans/2026-12-01-compagnon-du-soir-lot-1.md)
 
-To start a local development server, run:
+## Lancer en local
 
-```bash
-ng serve
+```powershell
+npm install --legacy-peer-deps
+npm start
 ```
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+(`--legacy-peer-deps` : contourne un bogue de npm 10 avec les dépendances de Vitest.)
+Node 22.20 : Angular CLI 21 est utilisé.
 
-## Code scaffolding
+## Tests et build
 
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
-
-```bash
-ng generate component component-name
+```powershell
+npm test
+npm run build
+npm run check:dist
 ```
 
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+`check:dist` vérifie que le build est installable (manifeste, icônes) et utilisable hors ligne (précache du service worker).
 
-```bash
-ng generate --help
-```
+## Contenu des lots
 
-## Building
+1. **Lot 1 — Le soir** (ce dépôt) : socle PWA, clé d'accès, voix du coach, bouton d'aide, conversation, mémoire et retours, repas, semaine, guide du rappel.
+2. Lot 2 — Musculation. 3. Lot 3 — Confiance et bilan. 4. Lot 4 — Photos (peut-être jamais).
 
-To build the project run:
+## Confidentialité
 
-```bash
-ng build
-```
+- Données uniquement dans IndexedDB ; export / import manuel dans Réglages (la clé n'est jamais exportée).
+- La clé d'accès est saisie par la personne et reste sur l'appareil.
+- Requêtes réseau : uniquement `https://api.anthropic.com` (conversation, résumé de mémoire, texte de chaque repas).
 
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
+## Liste de contrôle iPhone (à faire par la personne, après mise en ligne)
 
-## Running unit tests
+1. Safari → l'adresse → Partager → « Sur l'écran d'accueil » : l'icône ouvre l'app en plein écran, sans le bandeau « Tu es dans Safari ».
+2. Réglages : saisir sa clé → « Tester la connexion » → « Ça fonctionne ». Stockage protégé ou non.
+3. Mode avion → « Ça ne va pas ce soir » → phrase d'accueil, « Reste avec moi » → message de repli doux, 3114 visible, aucun écran vide.
+4. Réseau rétabli → vraie conversation en français, sans verdict ; boutons de retour ; après avoir quitté l'écran, un résumé court dans « Ce dont le coach se souvient ».
+5. Repas : « 2 œufs, du pain, un yaourt » → fourchette plausible ; la liste sans chiffres ; la semaine montre une moyenne, pas de total du jour.
+6. Rappel : créer l'automatisation d'après le guide ; noter ce qu'ouvre un toucher sur la notification.
+7. Export → fichier sans clé ; supprimer un repas ; importer → le repas revient, la clé locale est conservée.
+8. Voix : pour chacune des trois voix, cinq échanges dont un où la personne parle de son corps : ton conforme, aucun mot sur le physique des acteurs, aucune comparaison, aucun verdict ; « Plus doucement » change le ton.
 
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
+## Vérifié sur iPhone
 
-```bash
-ng test
-```
-
-## Running end-to-end tests
-
-For end-to-end (e2e) testing, run:
-
-```bash
-ng e2e
-```
-
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
-
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+_Pas encore fait._

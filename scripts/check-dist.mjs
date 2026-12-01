@@ -1,0 +1,29 @@
+// Contrôle du build : l'app doit être installable et utilisable hors ligne.
+import { existsSync, readFileSync } from 'node:fs';
+
+const dir = 'dist/compagnon/browser';
+const errors = [];
+
+for (const f of ['ngsw.json', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'apple-touch-icon.png', 'index.html']) {
+  if (!existsSync(`${dir}/${f}`)) errors.push(`fichier manquant : ${f}`);
+}
+
+if (existsSync(`${dir}/ngsw.json`)) {
+  const ngsw = JSON.parse(readFileSync(`${dir}/ngsw.json`, 'utf8'));
+  const urls = (ngsw.assetGroups ?? []).filter(g => g.installMode === 'prefetch').flatMap(g => g.urls ?? []);
+  if (!urls.includes('/index.html')) errors.push('précache : index.html absent');
+  if (!urls.some(u => u.endsWith('.js'))) errors.push('précache : aucun .js');
+  if (!urls.some(u => u.endsWith('.css'))) errors.push('précache : aucun .css');
+}
+
+if (existsSync(`${dir}/manifest.webmanifest`)) {
+  const m = JSON.parse(readFileSync(`${dir}/manifest.webmanifest`, 'utf8'));
+  if (m.display !== 'standalone') errors.push('manifeste : display doit valoir standalone');
+  if (m.lang !== 'fr') errors.push('manifeste : lang doit valoir fr');
+}
+
+if (errors.length) {
+  console.error('check-dist ÉCHEC :\n- ' + errors.join('\n- '));
+  process.exit(1);
+}
+console.log('check-dist OK : build installable et utilisable hors ligne.');
