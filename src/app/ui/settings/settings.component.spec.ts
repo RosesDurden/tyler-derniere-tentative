@@ -1,0 +1,117 @@
+import { TestBed, ComponentFixture } from '@angular/core/testing';
+import { SettingsComponent, describeAiError, backupFilename } from './settings.component';
+import { DEPS } from '../../core/deps';
+import { AiError } from '../../core/ai/client';
+import { makeTestDeps, type } from '../../testing/helpers';
+
+async function setup(storagePersist: boolean | undefined = true) {
+  vi.stubGlobal('navigator', storagePersist === undefined ? {} : { storage: { persist: () => Promise.resolve(storagePersist) } });
+  const deps = await makeTestDeps();
+  TestBed.configureTestingModule({ imports: [SettingsComponent], providers: [{ provide: DEPS, useValue: deps }] });
+  const fixture: ComponentFixture<SettingsComponent> = TestBed.createComponent(SettingsComponent);
+  await fixture.whenStable();
+  const root = fixture.nativeElement as HTMLElement;
+  const flush = async () => { await fixture.whenStable(); await new Promise(r => setTimeout(r)); await fixture.whenStable(); };
+  await flush();
+  return { deps, fixture, root, flush };
+}
+afterEach(() => vi.unstubAllGlobals());
+
+describe('SettingsComponent', () => {
+  it("enregistre la clé puis ne l'affiche plus que masquée", async () => {
+    const { deps, root, flush } = await setup();
+    type(root.querySelector<HTMLInputElement>('#api-key')!, 'sk-ant-1234');
+    root.querySelector<HTMLButtonElement>('#save-key')!.click();
+    await flush();
+    expect((await deps.db.getSettings()).apiKey).toBe('sk-ant-1234');
+    expect(root.querySelector<HTMLInputElement>('#api-key')!.value).toBe('');
+    expect(root.textContent).toContain('Clé enregistrée (…1234)');
+    expect(root.textContent).not.toContain('sk-ant-1234');
+  });
+
+  it('le champ clé est un champ mot de passe sans autocomplétion', async () => {
+    const { root } = await setup();
+    const input = root.querySelector<HTMLInputElement>('#api-key')!;
+    expect(input.type).toBe('password');
+    expect(input.getAttribute('autocomplete')).toBe('off');
+  });
+
+  it('"Tester la connexion" appelle MODEL_LIGHT et dit "Ça fonctionne"', async () => {
+    const { deps, root, flush } = await setup();
+    root.querySelector<HTMLButtonElement>('#test-connection')!.click();
+    await flush();
+    const req = deps.ask.mock.calls[0][0];
+    expect(req.model).toBe('claude-haiku-5-5');
+    expect(req.maxTokens).toBe(10);
+    expect(root.textContent).toContain('Ça fonctionne');
+  });
+
+  it('"Tester la connexion" affiche la description de l\'erreur', async () => {
+    const { deps, root, flush } = await setup();
+    deps.ask.mockRejectedValue(new AiError('auth'));
+    root.querySelector<HTMLButtonElement>('#test-connection')!.click();
+    await flush();
+    expect(root.textContent).toContain('La clé est refusée.');
+  });
+
+  it.each([
+    ['no-key', 'Aucune clé enregistrée.'], ['auth', 'La clé est refusée.'],
+    ['network', 'Pas de connexion internet.'], ['rate', 'Trop de demandes, réessaie dans un moment.'],
+    ['server', 'Le service est en panne, réessaie plus tard.'], ['bad-response', 'Réponse inattendue du service.'],
+  ])('describeAiError(%s)', (k, t) => expect(describeAiError(k as any)).toBe(t));
+
+  it('backupFilename', () => expect(backupFilename(new Date(2026, 11, 1))).toBe('compagnon-2026-12-01.json'));
+
+  it('affiche "Stockage protégé" quand le navigateur accepte', async () => {
+    const { root } = await setup(true);
+    expect(root.textContent).toContain('Stockage protégé');
+  });
+  it('affiche "Stockage non protégé : pense à exporter" sinon', async () => {
+    const { root } = await setup(false);
+    expect(root.textContent).toContain('Stockage non protégé : pense à exporter');
+  });
+
+  it('le choix de la voix est enregistré, Batman par défaut', async () => {
+    const { deps, root, flush } = await setup();
+    const select = root.querySelector<HTMLSelectElement>('#voice')!;
+    expect(select.value).toBe('batman');
+    expect(Array.from(select.options).map(o => o.textContent?.trim())).toEqual(['Doux', 'Batman', 'Tyler Durden', 'Patrick Bateman']);
+    select.value = 'tyler';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    await flush();
+    expect((await deps.db.getSettings()).voice).toBe('tyler');
+  });
+
+  it("l'export télécharge un fichier JSON sans la clé", async () => {
+    const { deps, root, flush } = await setup();
+    await deps.db.saveSettings({ apiKey: 'sk-secret' });
+    let blob: Blob | null = null;
+    (URL as any).createObjectURL = (b: Blob) => { blob = b; return 'blob:x'; };
+    (URL as any).revokeObjectURL = () => {};
+    const clicks: string[] = [];
+    const orig = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = function () { clicks.push(this.download); };
+    root.querySelector<HTMLButtonElement>('#export')!.click();
+    await flush();
+    HTMLAnchorElement.prototype.click = orig;
+    expect(clicks[0]).toBe('compagnon-2026-12-01.json');
+    expect(await blob!.text()).not.toContain('sk-secret');
+  });
+
+  it("l'import demande confirmation puis remplace les données", async () => {
+    const { deps, root, flush } = await setup();
+    await deps.db.addMeal({ id: 'old', dayKey: '2026-12-01', createdAt: 'x', text: 'old', kcalMin: null, kcalMax: null });
+    const backup = { version: 1, exportedAt: 'x', reminderTime: null, voice: 'doux', messages: [], meals: [], memory: null };
+    const file = new File([JSON.stringify(backup)], 'b.json', { type: 'application/json' });
+    vi.stubGlobal('confirm', () => false);
+    const input = root.querySelector<HTMLInputElement>('#import')!;
+    Object.defineProperty(input, 'files', { value: [file], configurable: true });
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    await flush();
+    expect((await deps.db.listMeals('2026-12-01', '2026-12-01')).length).toBe(1); // refusé
+    vi.stubGlobal('confirm', () => true);
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    await flush();
+    expect((await deps.db.listMeals('2026-12-01', '2026-12-01')).length).toBe(0);
+  });
+});
