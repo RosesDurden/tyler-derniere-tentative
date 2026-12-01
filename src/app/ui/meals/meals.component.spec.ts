@@ -16,6 +16,14 @@ async function setup(answer: () => Promise<string>) {
 }
 
 describe('MealsComponent', () => {
+  it("pendant l'estimation, un signe discret montre que ça travaille", async () => {
+    const { root, flush } = await setup(() => new Promise<string>(() => {}));
+    type(root.querySelector<HTMLTextAreaElement>('#meal-text')!, 'pâtes');
+    root.querySelector<HTMLElement>('#estimate')!.click();
+    await flush();
+    expect(root.querySelector('#estimating')!.getAttribute('role')).toBe('status');
+  });
+
   it('accessibilité : champ étiqueté', async () => {
     const { root } = await setup(async () => 'x');
     expect(root.querySelector('#meal-text')!.getAttribute('aria-label')).toBeTruthy();

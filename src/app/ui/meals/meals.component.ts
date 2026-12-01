@@ -19,6 +19,8 @@ type Stage = 'idle' | 'proposal' | 'failed' | 'manual';
         <button id="estimate" type="button" (click)="runEstimate()">Estimer</button>
       }
 
+      @if (waiting()) { <p id="estimating" role="status">Je regarde…</p> }
+
       @if (stage() === 'proposal') {
         <section id="proposal">
           <p>Estimation : environ {{ proposal()!.kcalMin }} – {{ proposal()!.kcalMax }} kcal</p>
