@@ -16,8 +16,8 @@ export const STATIC_OPENING = 'Je suis là. Tu n\'as rien à faire de particulie
 
 export const FALLBACK_COACH_MESSAGES: readonly string[] = [
   'Je suis là avec toi. Tu n\'as rien à faire de plus ce soir que respirer doucement.',
-  'Je n\'arrive pas à te répondre comme je voudrais pour l\'instant, mais tu n\'es pas seule. On peut simplement rester là un moment.',
-  'Ce que tu ressens est difficile, et c\'est permis. Un verre d\'eau, une main sur le ventre, quelques respirations lentes : c\'est déjà beaucoup.',
+  'Je n\'arrive pas à te répondre comme je voudrais pour l\'instant, mais je reste avec toi. On peut simplement rester là un moment.',
+  'Ce que tu ressens est difficile, et c\'est permis. Un verre d\'eau, quelques respirations lentes si tu en as envie : c\'est déjà beaucoup.',
 ];
 
 export const VOICES: Record<VoiceId, { label: string; style: string }> = {

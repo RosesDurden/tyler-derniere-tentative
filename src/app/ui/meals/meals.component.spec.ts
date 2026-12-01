@@ -30,6 +30,19 @@ describe('MealsComponent', () => {
     expect(root.querySelector('#meal-list')!.textContent).toContain('300');
   });
 
+  it('« Supprimer » retire un repas de la liste et de la base, sans rien dire de plus', async () => {
+    const { deps, root, click } = await setup(async () => '{"kcalMin":300,"kcalMax":400}');
+    type(root.querySelector<HTMLTextAreaElement>('#meal-text')!, 'pâtes');
+    await click('#estimate');
+    await click('#keep');
+    expect(root.querySelector('.delete-meal')).toBeNull();
+    await click('.meal-item');
+    expect(root.querySelector('.delete-meal')!.textContent).toContain('Supprimer');
+    await click('.delete-meal');
+    expect(await deps.db.listMeals('2026-12-01', '2026-12-01')).toEqual([]);
+    expect(root.querySelector('.meal-item')).toBeNull();
+  });
+
   it('« Corriger » permet de saisir un nombre', async () => {
     const { deps, root, click } = await setup(async () => '{"kcalMin":300,"kcalMax":400}');
     type(root.querySelector<HTMLTextAreaElement>('#meal-text')!, 'pâtes');

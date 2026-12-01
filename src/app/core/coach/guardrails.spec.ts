@@ -24,6 +24,12 @@ describe('guardrails', () => {
     expect(FALLBACK_COACH_MESSAGES.length).toBeGreaterThanOrEqual(3);
     for (const m of [...FALLBACK_COACH_MESSAGES, STATIC_OPENING]) expect(m).not.toMatch(/raté|craqu|échec|faute|tu dois/i);
   });
+  it('repli : pas de geste sur le corps, genre neutre', () => {
+    for (const m of [...FALLBACK_COACH_MESSAGES, STATIC_OPENING]) {
+      expect(m).not.toMatch(/ventre|main sur/i);
+      expect(m).not.toMatch(/\bseule?s?\b/i);
+    }
+  });
   it('les consignes couvrent les idées de la spec', () => {
     const all = GUARDRAILS.join(' ').toLowerCase();
     expect(all).toContain('verdict');

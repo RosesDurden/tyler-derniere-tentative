@@ -53,6 +53,9 @@ type Stage = 'idle' | 'proposal' | 'failed' | 'manual';
               <small class="detail">{{ detail(m) }}</small>
             }
           </button>
+          @if (open() === m.id) {
+            <button type="button" class="delete-meal" (click)="remove(m.id)">Supprimer</button>
+          }
         }
       </section>
     </main>
@@ -89,6 +92,12 @@ export class MealsComponent implements OnInit {
   }
 
   toggle(id: string) { this.open.update(o => (o === id ? null : id)); }
+
+  async remove(id: string) {
+    await this.deps.db.deleteMeal(id);
+    this.open.set(null);
+    await this.refresh();
+  }
 
   private reset(box: HTMLTextAreaElement) {
     this.text.set(''); box.value = ''; this.manual.set(''); this.manualError.set(false);
