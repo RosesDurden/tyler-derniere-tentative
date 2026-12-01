@@ -13,7 +13,7 @@ type Stage = 'idle' | 'proposal' | 'failed' | 'manual';
       <a href="#/">← Accueil</a>
       <h1>Repas</h1>
 
-      <textarea #box id="meal-text" rows="3" placeholder="Ce que tu as mangé, comme tu veux"
+      <textarea #box id="meal-text" aria-label="Ce que tu as mangé" rows="3" placeholder="Ce que tu as mangé, comme tu veux"
                 [value]="text()" (input)="text.set($any($event.target).value)"></textarea>
       @if (stage() === 'idle') {
         <button id="estimate" type="button" (click)="runEstimate()">Estimer</button>
@@ -36,7 +36,7 @@ type Stage = 'idle' | 'proposal' | 'failed' | 'manual';
       }
       @if (stage() === 'manual') {
         <section id="manual">
-          <input id="manual-kcal" type="text" inputmode="numeric" placeholder="Nombre de kcal"
+          <input id="manual-kcal" aria-label="Nombre de kcal" type="text" inputmode="numeric" placeholder="Nombre de kcal"
                  [value]="manual()" (input)="manual.set($any($event.target).value)" />
           <button id="save-manual" type="button" (click)="saveManual(box)">Enregistrer</button>
           <button id="no-numbers" type="button" (click)="noNumbers(box)">Noter sans chiffres</button>

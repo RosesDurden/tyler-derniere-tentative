@@ -18,6 +18,12 @@ async function setup(storagePersist: boolean | undefined = true) {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('SettingsComponent', () => {
+  it('accessibilité : chaque champ a une étiquette', async () => {
+    const { root } = await setup();
+    for (const id of ['#api-key', '#voice', '#reminder-time'])
+      expect(root.querySelector(id)!.getAttribute('aria-label')).toBeTruthy();
+  });
+
   it("enregistre la clé puis ne l'affiche plus que masquée", async () => {
     const { deps, root, flush } = await setup();
     type(root.querySelector<HTMLInputElement>('#api-key')!, 'sk-ant-1234');

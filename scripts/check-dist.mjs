@@ -18,6 +18,7 @@ if (existsSync(`${dir}/ngsw.json`)) {
 
 if (existsSync(`${dir}/index.html`)) {
   // La CSP interdit les gestionnaires en ligne : un onload= laisserait la feuille de style en media=print.
+  if (!/base-uri 'self'/.test(readFileSync(`${dir}/index.html`, 'utf8'))) errors.push("index.html : la CSP doit contenir base-uri 'self'");
   if (/\sonload=/i.test(readFileSync(`${dir}/index.html`, 'utf8'))) errors.push('index.html contient un gestionnaire en ligne (onload=), bloqué par la CSP');
 }
 

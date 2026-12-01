@@ -30,7 +30,7 @@ const VOICE_OPTIONS: { id: VoiceId; label: string }[] = [
 
       <section>
         <h2>Clé d'accès</h2>
-        <input #keyBox id="api-key" type="password" autocomplete="off" placeholder="Colle ta clé ici"
+        <input #keyBox id="api-key" aria-label="Clé d'accès" type="password" autocomplete="off" placeholder="Colle ta clé ici"
                [value]="keyInput()" (input)="keyInput.set($any($event.target).value)" />
         <button id="save-key" type="button" (click)="saveKey(keyBox)">Enregistrer</button>
         @if (maskedKey()) { <p>Clé enregistrée (…{{ maskedKey() }})</p> }
@@ -40,7 +40,7 @@ const VOICE_OPTIONS: { id: VoiceId; label: string }[] = [
 
       <section>
         <h2>Voix du coach</h2>
-        <select id="voice" [value]="voice()" (change)="setVoice($any($event.target).value)">
+        <select id="voice" aria-label="Voix du coach" [value]="voice()" (change)="setVoice($any($event.target).value)">
           @for (v of voices; track v.id) {
             <option [value]="v.id" [selected]="v.id === voice()">{{ v.label }}</option>
           }
@@ -49,7 +49,7 @@ const VOICE_OPTIONS: { id: VoiceId; label: string }[] = [
 
       <section>
         <h2>Rappel du soir</h2>
-        <input id="reminder-time" type="time" [value]="reminderTime()" (change)="setReminder($any($event.target).value)" />
+        <input id="reminder-time" aria-label="Heure du rappel" type="time" [value]="reminderTime()" (change)="setReminder($any($event.target).value)" />
         <a href="#/rappel">Créer le rappel (guide pas à pas)</a>
       </section>
 

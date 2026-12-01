@@ -16,6 +16,11 @@ async function setup(answer: () => Promise<string>) {
 }
 
 describe('MealsComponent', () => {
+  it('accessibilité : champ étiqueté', async () => {
+    const { root } = await setup(async () => 'x');
+    expect(root.querySelector('#meal-text')!.getAttribute('aria-label')).toBeTruthy();
+  });
+
   it("propose une fourchette ; « Garder » enregistre ; la liste n'affiche que le texte, la fourchette au toucher", async () => {
     const { deps, root, click } = await setup(async () => '{"kcalMin":300,"kcalMax":400}');
     type(root.querySelector<HTMLTextAreaElement>('#meal-text')!, '2 œufs, du pain, un yaourt');

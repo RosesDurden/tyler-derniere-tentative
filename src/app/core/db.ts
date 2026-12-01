@@ -43,11 +43,14 @@ export function validateBackup(b: any): asserts b is Backup {
 
 export async function openAppDb(name = 'compagnon'): Promise<AppDb> {
   const db: IDBPDatabase = await openDB(name, 1, {
-    upgrade(d) {
-      d.createObjectStore('settings');
-      d.createObjectStore('messages', { keyPath: 'id' }).createIndex('sessionId', 'sessionId');
-      d.createObjectStore('meals', { keyPath: 'id' }).createIndex('dayKey', 'dayKey');
-      d.createObjectStore('memory');
+    upgrade(d, oldVersion) {
+      if (oldVersion < 1) {
+        d.createObjectStore('settings');
+        d.createObjectStore('messages', { keyPath: 'id' }).createIndex('sessionId', 'sessionId');
+        d.createObjectStore('meals', { keyPath: 'id' }).createIndex('dayKey', 'dayKey');
+        d.createObjectStore('memory');
+      }
+      // Versions suivantes : « if (oldVersion < 2) { … } » sans toucher aux données existantes.
     },
   });
 

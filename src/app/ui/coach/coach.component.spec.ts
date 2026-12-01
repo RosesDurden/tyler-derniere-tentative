@@ -3,6 +3,7 @@ import { CoachComponent } from './coach.component';
 import { DEPS } from '../../core/deps';
 import { AiError } from '../../core/ai/client';
 import { FALLBACK_COACH_MESSAGES, STATIC_OPENING, VOICES } from '../../core/coach/guardrails';
+import { MODEL_LIGHT } from '../../core/ai/client';
 import { makeTestDeps, type } from '../../testing/helpers';
 
 async function setup(ask?: any) {
@@ -49,6 +50,25 @@ describe('CoachComponent', () => {
     await flush();
     expect(root.querySelector('.feedback-helped')!.getAttribute('aria-pressed')).toBe('true');
     expect(root.querySelector('.feedback-annoyed')!.getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('accessibilité : champ étiqueté, réponses annoncées', async () => {
+    const { root } = await setup();
+    expect(root.querySelector('#coach-input')!.getAttribute('aria-label')).toBeTruthy();
+    expect(root.querySelector('[aria-live="polite"]')).not.toBeNull();
+  });
+
+  it("la mémoire n'est résumée qu'une fois par échange, même si l'app passe plusieurs fois en arrière-plan", async () => {
+    const { deps, root, flush } = await setup();
+    root.querySelector<HTMLButtonElement>('#stay-with-me')!.click();
+    await flush();
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    document.dispatchEvent(new Event('visibilitychange'));
+    await flush();
+    document.dispatchEvent(new Event('visibilitychange'));
+    await flush();
+    const light = deps.ask.mock.calls.filter((c: any) => c[0].model === MODEL_LIGHT);
+    expect(light.length).toBe(1);
   });
 
   it('« Reste avec moi » envoie le texte silencieux et affiche la réponse', async () => {

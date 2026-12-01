@@ -14,6 +14,7 @@ import { HelpCardComponent } from '../help/help-card.component';
       <a href="#/">← Accueil</a>
       <p class="coach-line">{{ opening }}</p>
 
+      <div aria-live="polite">
       @for (m of messages(); track m.id) {
         <p class="bubble" [class.coach-line]="m.role === 'coach'" [class.mine]="m.role === 'user'">{{ m.text }}</p>
         @if (m.role === 'coach') {
@@ -23,15 +24,16 @@ import { HelpCardComponent } from '../help/help-card.component';
           </div>
         }
       }
+      </div>
       @if (offlineNote()) {
         <p id="offline-note" class="note">(Le coach en ligne n'est pas joignable. Tu peux jeter un œil aux Réglages.)</p>
       }
-      @if (waiting()) { <p class="waiting">…</p> }
+      @if (waiting()) { <p class="waiting" role="status" aria-label="Le coach écrit">…</p> }
       @if (crisis()) {
         <div id="crisis-card"><app-help-card /></div>
       }
 
-      <textarea #box id="coach-input" rows="3" placeholder="Si tu veux, écris quelques mots (ou rien du tout)"
+      <textarea #box id="coach-input" aria-label="Ton message" rows="3" placeholder="Si tu veux, écris quelques mots (ou rien du tout)"
                 [value]="draft()" (input)="draft.set($any($event.target).value)"></textarea>
       <div class="actions">
         <button id="send" type="button" (click)="send(box)">Envoyer</button>
