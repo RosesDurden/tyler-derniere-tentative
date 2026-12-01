@@ -16,6 +16,11 @@ if (existsSync(`${dir}/ngsw.json`)) {
   if (!urls.some(u => u.endsWith('.css'))) errors.push('précache : aucun .css');
 }
 
+if (existsSync(`${dir}/index.html`)) {
+  // La CSP interdit les gestionnaires en ligne : un onload= laisserait la feuille de style en media=print.
+  if (/\sonload=/i.test(readFileSync(`${dir}/index.html`, 'utf8'))) errors.push('index.html contient un gestionnaire en ligne (onload=), bloqué par la CSP');
+}
+
 if (existsSync(`${dir}/manifest.webmanifest`)) {
   const m = JSON.parse(readFileSync(`${dir}/manifest.webmanifest`, 'utf8'));
   if (m.display !== 'standalone') errors.push('manifeste : display doit valoir standalone');
