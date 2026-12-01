@@ -1,0 +1,14 @@
+import { TestBed } from '@angular/core/testing';
+import { Router, provideRouter, withHashLocation } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { routes } from './app.routes';
+
+describe('routes', () => {
+  it("une route inconnue affiche l'accueil", async () => {
+    TestBed.configureTestingModule({ providers: [provideRouter(routes, withHashLocation())] });
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/nimporte');
+    expect(TestBed.inject(Router).url).toBe('/');
+    expect((harness.routeNativeElement as HTMLElement).querySelector('#help-tonight')).not.toBeNull();
+  });
+});
