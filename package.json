@@ -7,7 +7,8 @@
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
     "test": "ng test --watch=false",
-    "check:dist": "node scripts/check-dist.mjs"
+    "check:dist": "node scripts/check-dist.mjs",
+    "build:subpath": "ng build --base-href /tyler-derniere-tentative/"
   },
   "private": true,
   "packageManager": "npm@10.9.3",

@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 
 const dir = 'dist/compagnon/browser';
 const errors = [];
+const base = process.env.BASE_HREF ?? '/'; // ex. /tyler-derniere-tentative/ pour une adresse en sous-dossier
 
 for (const f of ['ngsw.json', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'apple-touch-icon.png', 'index.html']) {
   if (!existsSync(`${dir}/${f}`)) errors.push(`fichier manquant : ${f}`);
@@ -11,7 +12,7 @@ for (const f of ['ngsw.json', 'manifest.webmanifest', 'icons/icon-192.png', 'ico
 if (existsSync(`${dir}/ngsw.json`)) {
   const ngsw = JSON.parse(readFileSync(`${dir}/ngsw.json`, 'utf8'));
   const urls = (ngsw.assetGroups ?? []).filter(g => g.installMode === 'prefetch').flatMap(g => g.urls ?? []);
-  if (!urls.includes('/index.html')) errors.push('précache : index.html absent');
+  if (!urls.includes(`${base}index.html`)) errors.push('précache : index.html absent');
   if (!urls.some(u => u.endsWith('.js'))) errors.push('précache : aucun .js');
   if (!urls.some(u => u.endsWith('.css'))) errors.push('précache : aucun .css');
 }
