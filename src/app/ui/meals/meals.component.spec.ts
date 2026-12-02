@@ -98,6 +98,24 @@ describe('MealsComponent', () => {
     expect(await deps.db.listMeals('2026-12-01', '2026-12-01')).toEqual([]);
   });
 
+  it.each([
+    ['no-key', /Réglages/], ['auth', /Réglages/], ['network', /connexion/], ['rate', /sollicité/], ['server', /ne répond pas/], ['bad-response', /pas exploitable/],
+  ])("échec « %s » : une raison calme sous le message, sans reproche", async (kind, expected) => {
+    const { root, click } = await setup(async () => { throw new AiError(kind as any); });
+    type(root.querySelector<HTMLTextAreaElement>('#meal-text')!, 'Un cookie aux pépites de chocolat');
+    await click('#estimate');
+    const hint = root.querySelector('#fail-hint')!.textContent!;
+    expect(hint).toMatch(expected);
+    expect(hint).not.toMatch(/raté|craqu|échec|faute|tu dois|mal/i);
+  });
+
+  it("réponse illisible de l'IA : même repli, avec une raison calme", async () => {
+    const { root, click } = await setup(async () => 'Je ne sais pas.');
+    type(root.querySelector<HTMLTextAreaElement>('#meal-text')!, 'cookie');
+    await click('#estimate');
+    expect(root.querySelector('#fail-hint')!.textContent).toMatch(/pas exploitable/);
+  });
+
   it('estimation absurde : même chose, aucun chiffre faux enregistré', async () => {
     const { deps, root, click } = await setup(async () => '{"kcalMin":10,"kcalMax":50000}');
     type(root.querySelector<HTMLTextAreaElement>('#meal-text')!, 'pâtes');

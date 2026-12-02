@@ -1,8 +1,18 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { DEPS } from '../../core/deps';
 import { estimateMeal, saveMeal, parseManualKcal, MealEstimate } from '../../core/meals/estimate';
 import { dayKey } from '../../core/dates';
 import { Meal } from '../../core/types';
+
+const FAIL_HINTS: Record<string, string> = {
+  'no-key': "La clé d'accès manque : tu peux l'ajouter dans Réglages.",
+  'auth': "La clé d'accès n'est pas reconnue : tu peux la vérifier dans Réglages.",
+  'network': "Pas de connexion pour l'instant.",
+  'rate': 'Le service est très sollicité, réessaie dans un moment.',
+  'server': 'Le service ne répond pas pour l\'instant.',
+  'bad-response': "La réponse n'était pas exploitable.",
+  'invalid': "La réponse n'était pas exploitable.",
+};
 
 type Stage = 'idle' | 'proposal' | 'failed' | 'manual';
 
@@ -32,6 +42,7 @@ type Stage = 'idle' | 'proposal' | 'failed' | 'manual';
       @if (stage() === 'failed') {
         <section id="failed">
           <p>Je n'ai pas pu estimer ce repas. Ce n'est pas grave.</p>
+          <p id="fail-hint" class="note">{{ failHint() }}</p>
           <button id="enter-number" type="button" (click)="stage.set('manual')">Saisir un nombre</button>
           <button id="no-numbers" type="button" (click)="noNumbers(box)">Noter sans chiffres</button>
         </section>
@@ -73,6 +84,8 @@ export class MealsComponent implements OnInit {
   meals = signal<Meal[]>([]);
   open = signal<string | null>(null);
   waiting = signal(false);
+  failReason = signal<string>('invalid');
+  failHint = computed(() => FAIL_HINTS[this.failReason()] ?? FAIL_HINTS['invalid']);
 
   async ngOnInit() { await this.refresh(); }
 
@@ -92,7 +105,7 @@ export class MealsComponent implements OnInit {
     this.waiting.set(true);
     const r = await estimateMeal(this.deps, this.text());
     this.waiting.set(false);
-    if (r.ok) { this.proposal.set(r.estimate); this.stage.set('proposal'); } else this.stage.set('failed');
+    if (r.ok) { this.proposal.set(r.estimate); this.stage.set('proposal'); } else { this.failReason.set(r.reason); this.stage.set('failed'); }
   }
 
   detail(m: Meal) {
