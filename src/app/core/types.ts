@@ -4,6 +4,10 @@ export type VoiceId = typeof VOICE_IDS[number];
 export interface Settings { apiKey: string | null; reminderTime: string | null /* "HH:MM" */; voice: VoiceId }
 export interface ChatMessage { id: ID; sessionId: ID; role: 'user' | 'coach'; text: string; createdAt: string /* ISO */; feedback?: 'helped' | 'annoyed' }
 export interface Meal { id: ID; dayKey: string; createdAt: string; text: string; kcalMin: number | null; kcalMax: number | null }
+/** Une série de musculation : charge facultative en kg. */
+export interface WorkoutSet { id: ID; dayKey: string; createdAt: string; exercise: string; reps: number; weightKg: number | null }
+/** Une chose qui s'est bien passée, notée par la personne. */
+export interface Win { id: ID; dayKey: string; createdAt: string; text: string }
 export interface MemoryNote { summary: string; updatedAt: string }
 /** Sauvegarde exportable : jamais la clé d'accès. */
-export interface Backup { version: 1; exportedAt: string; reminderTime: string | null; voice: VoiceId; messages: ChatMessage[]; meals: Meal[]; memory: MemoryNote | null }
+export interface Backup { version: 1; exportedAt: string; reminderTime: string | null; voice: VoiceId; messages: ChatMessage[]; meals: Meal[]; memory: MemoryNote | null; sets?: WorkoutSet[]; wins?: Win[] }

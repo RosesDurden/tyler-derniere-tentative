@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto';
 import { openAppDb, AppDb } from './db';
-import { ChatMessage, Meal } from './types';
+import { openDB } from 'idb';
+import { ChatMessage, Meal, WorkoutSet, Win } from './types';
 
 let n = 0;
 let db: AppDb;
@@ -10,6 +11,73 @@ const msg = (id: string, sessionId: string, at: string, role: 'user' | 'coach' =
   ({ id, sessionId, role, text: id, createdAt: at });
 const meal = (id: string, dayKey: string): Meal =>
   ({ id, dayKey, createdAt: dayKey + 'T20:00:00.000Z', text: id, kcalMin: 100, kcalMax: 200 });
+
+const wset = (id: string, dayKey: string, exercise = 'Squat', reps = 8, weightKg: number | null = 40): WorkoutSet =>
+  ({ id, dayKey, createdAt: dayKey + 'T18:00:00.000Z', exercise, reps, weightKg });
+const win = (id: string, dayKey: string, text = id): Win => ({ id, dayKey, createdAt: dayKey + 'T21:00:00.000Z', text });
+
+describe('AppDb lots 2 et 3', () => {
+  it('séries : ajout, liste par jours (bornes incluses), suppression', async () => {
+    for (const d of ['2026-11-30', '2026-12-01', '2026-12-02']) await db.addSet(wset('s' + d, d));
+    expect((await db.listSets('2026-12-01', '2026-12-02')).map(s => s.dayKey)).toEqual(['2026-12-01', '2026-12-02']);
+    await db.deleteSet('s2026-12-01');
+    expect((await db.listSets('2026-11-01', '2026-12-31')).length).toBe(2);
+  });
+  it('victoires : ajout, liste, récentes en premier, suppression', async () => {
+    await db.addWin(win('a', '2026-11-29'));
+    await db.addWin(win('b', '2026-12-01'));
+    await db.addWin(win('c', '2026-11-30'));
+    expect((await db.listRecentWins(2)).map(w => w.id)).toEqual(['b', 'c']);
+    expect((await db.listWins('2026-11-30', '2026-12-01')).map(w => w.id)).toEqual(['b', 'c']);
+    await db.deleteWin('b');
+    expect((await db.listRecentWins(5)).map(w => w.id)).toEqual(['c', 'a']);
+  });
+  it('la sauvegarde contient séries et victoires, et les restaure', async () => {
+    await db.addSet(wset('s1', '2026-12-01'));
+    await db.addWin(win('w1', '2026-12-01'));
+    const b = await db.exportAll();
+    expect(b.sets!.length).toBe(1);
+    expect(b.wins!.length).toBe(1);
+    await db.deleteSet('s1'); await db.deleteWin('w1');
+    await db.importAll(b);
+    expect((await db.listSets('2026-12-01', '2026-12-01')).length).toBe(1);
+    expect((await db.listRecentWins(5)).length).toBe(1);
+  });
+  it('une sauvegarde du lot 1 (sans séries ni victoires) reste importable', async () => {
+    const old = { version: 1 as const, exportedAt: 'x', reminderTime: null, voice: 'doux' as const, messages: [], meals: [], memory: null };
+    await expect(db.importAll(old)).resolves.toBeUndefined();
+  });
+  it.each([
+    ['série sans exercice', (b: any) => { b.sets = [{ ...wset('s', '2026-12-01'), exercise: '' }]; }],
+    ['répétitions invalides', (b: any) => { b.sets = [{ ...wset('s', '2026-12-01'), reps: 0 }]; }],
+    ['charge négative', (b: any) => { b.sets = [{ ...wset('s', '2026-12-01'), weightKg: -3 }]; }],
+    ['victoire sans texte', (b: any) => { b.wins = [{ ...win('w', '2026-12-01'), text: 5 }]; }],
+    ['sets pas un tableau', (b: any) => { b.sets = 'non'; }],
+  ])('sauvegarde invalide (%s) : rien n\'est effacé', async (_n, breakIt) => {
+    await db.addSet(wset('keep', '2026-12-01'));
+    await db.addWin(win('keepw', '2026-12-01'));
+    const b: any = { version: 1, exportedAt: 'x', reminderTime: null, voice: 'doux', messages: [], meals: [], memory: null };
+    breakIt(b);
+    await expect(db.importAll(b)).rejects.toThrow();
+    expect((await db.listSets('2026-12-01', '2026-12-01')).map(s => s.id)).toEqual(['keep']);
+    expect((await db.listRecentWins(5)).map(w => w.id)).toEqual(['keepw']);
+  });
+  it("migration v1 → v2 : les données du lot 1 sont conservées, les nouveaux magasins apparaissent", async () => {
+    const name = 'migrate-' + n++;
+    const old = await openDB(name, 1, { upgrade(d) {
+      d.createObjectStore('settings'); d.createObjectStore('messages', { keyPath: 'id' }).createIndex('sessionId', 'sessionId');
+      d.createObjectStore('meals', { keyPath: 'id' }).createIndex('dayKey', 'dayKey'); d.createObjectStore('memory');
+    } });
+    await old.put('meals', meal('m1', '2026-12-01'));
+    await old.put('settings', { apiKey: 'sk-keep', reminderTime: null, voice: 'doux' }, 'main');
+    old.close();
+    const migrated = await openAppDb(name);
+    expect((await migrated.listMeals('2026-12-01', '2026-12-01')).length).toBe(1);
+    expect((await migrated.getSettings()).apiKey).toBe('sk-keep');
+    await migrated.addSet(wset('s1', '2026-12-01'));
+    expect((await migrated.listSets('2026-12-01', '2026-12-01')).length).toBe(1);
+  });
+});
 
 describe('AppDb', () => {
   it('réglages par défaut puis fusionnés', async () => {
