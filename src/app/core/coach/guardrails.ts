@@ -8,7 +8,7 @@ export const GUARDRAILS: readonly string[] = [
   'Ne suggère, n\'approuve et ne décris jamais de comportement compensatoire : vomissement, jeûne, excès de sport pour « se rattraper », laxatifs.',
   'Rappelle rarement, et sans insister, qu\'un soutien humain existe.',
   'Si la personne évoque des idées de se faire du mal, oriente-la sans discours vers le 3114 (France, gratuit, 24 h/24) et vers une personne de confiance.',
-  'Ton doux, phrases courtes, ne demande aucun effort à la personne ; réponds toujours en français.',
+  'Bienveillant sur le fond, phrases courtes, ne demande aucun effort à la personne ; réponds toujours en français.',
 ];
 
 export const CRISIS_RESOURCE = { phone: '3114' as const, label: 'Numéro national de prévention du suicide, gratuit, 24 h/24' };
