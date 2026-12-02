@@ -52,6 +52,9 @@ describe('AppDb lots 2 et 3', () => {
     ['répétitions invalides', (b: any) => { b.sets = [{ ...wset('s', '2026-12-01'), reps: 0 }]; }],
     ['charge négative', (b: any) => { b.sets = [{ ...wset('s', '2026-12-01'), weightKg: -3 }]; }],
     ['victoire sans texte', (b: any) => { b.wins = [{ ...win('w', '2026-12-01'), text: 5 }]; }],
+    ['jour mal formé', (b: any) => { b.sets = [{ ...wset('s', '2026-1-5') }]; }],
+    ['exercice trop long', (b: any) => { b.sets = [{ ...wset('s', '2026-12-01'), exercise: 'x'.repeat(61) }]; }],
+    ['victoire trop longue', (b: any) => { b.wins = [{ ...win('w', '2026-12-01'), text: 'x'.repeat(281) }]; }],
     ['sets pas un tableau', (b: any) => { b.sets = 'non'; }],
   ])('sauvegarde invalide (%s) : rien n\'est effacé', async (_n, breakIt) => {
     await db.addSet(wset('keep', '2026-12-01'));

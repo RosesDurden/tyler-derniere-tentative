@@ -10,9 +10,10 @@ import { buildWeeklyReview } from '../../core/review/weekly';
       <a href="#/">← Accueil</a>
       <h1>Bilan de la semaine</h1>
       <p class="note">Quand tu veux, et seulement si tu veux.</p>
+      <p class="note">Pour écrire le bilan, ce que tu as noté (sans les repas) est envoyé au coach en ligne.</p>
       <button id="show-review" type="button" (click)="show()">Voir le bilan</button>
       @if (waiting()) { <p id="reviewing" role="status">Je prépare ça…</p> }
-      @if (text(); as t) { <p id="review" class="review-text">{{ t }}</p> }
+      @if (text(); as t) { <p id="review" class="review-text" aria-live="polite">{{ t }}</p> }
     </main>
   `,
 })

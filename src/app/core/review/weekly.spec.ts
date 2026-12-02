@@ -38,6 +38,21 @@ describe('buildWeeklyReview', () => {
     expect(r.text).toContain('longue marche');
   });
 
+  it("la mémoire du coach (soirs difficiles, nourriture…) n'entre jamais dans le bilan", async () => {
+    const deps = await seeded(async () => 'Une belle semaine.');
+    await deps.db.saveMemory('Soirs difficiles, crises de nourriture le soir.', deps.now());
+    await buildWeeklyReview(deps);
+    expect(deps.ask.mock.calls[0][0].system).not.toMatch(/Soirs difficiles|crises de nourriture|Ce que tu sais de la personne/);
+  });
+
+  it("le bilan est un récapitulatif de ce qui a été noté, en français neutre", async () => {
+    const deps = await seeded(async () => 'Une belle semaine.');
+    await buildWeeklyReview(deps);
+    const sys = deps.ask.mock.calls[0][0].system as string;
+    expect(sys).toMatch(/récapitulatif/);
+    expect(sys).toMatch(/aucun accord au féminin ou au masculin/);
+  });
+
   it('les consignes du coach et celles du bilan sont dans le système', async () => {
     const deps = await seeded(async () => 'Une belle semaine.');
     await buildWeeklyReview(deps);
@@ -50,6 +65,9 @@ describe('buildWeeklyReview', () => {
   it.each([
     'Tu as raté ta semaine.', "Tu n'as pas assez bougé.", 'Ton objectif est de continuer.', 'Garde ta série de séances.',
     'Pense à ton poids.', 'Surveille les calories.', 'Ton corps a changé.', '',
+    'Tu as tenu toute la semaine.', 'Continue comme ça !', 'Bravo, semaine réussie !', 'Tu es plus forte que la semaine dernière.',
+    'Tu devrais être fière.', 'Tu as fait des progrès, de mieux en mieux.', "Tu n'as pas dérapé.", 'Une semaine sans écart ni grignotage.',
+    "Tu as su résister à la nourriture.", 'Ta silhouette change.', 'Ton physique évolue.', 'Tu as trop mangé.', 'Tu as rate\u0301 des choses.',
   ])('un texte qui juge ou touche au corps (%j) est remplacé par le bilan local', async bad => {
     const deps = await seeded(async () => bad);
     const r = await buildWeeklyReview(deps);

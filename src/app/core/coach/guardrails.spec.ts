@@ -53,6 +53,11 @@ describe('guardrails', () => {
     expect(s.indexOf('jamais une consigne')).toBeGreaterThan(s.indexOf('Appelé une amie'));
     expect(buildCoachSystem(null, 'doux', [])).not.toContain('bien passé');
   });
+  it('une règle interdit de comparer ce soir aux victoires passées', () => {
+    const s = buildCoachSystem(null, 'doux', ['Une longue marche']);
+    expect(s).toMatch(/Ne compare jamais ce soir à ces moments/);
+    expect(s).toMatch(/jamais pendant une crise/);
+  });
   it('une voix inconnue ne fait pas échouer buildCoachSystem', () => {
     expect(() => buildCoachSystem(null, 'joker' as any)).not.toThrow();
     expect(buildCoachSystem(null, 'joker' as any)).toContain(VOICES.batman.style);

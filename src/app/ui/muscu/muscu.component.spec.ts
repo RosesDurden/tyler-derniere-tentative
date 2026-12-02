@@ -89,6 +89,28 @@ describe('MuscuComponent', () => {
     expect(root.textContent).not.toMatch(/record|objectif|streak|bravo|félicit|cette semaine|séances? (cette|par)|\d+ séances/i);
   });
 
+  it("un double toucher n'ajoute qu'une série", async () => {
+    const { deps, root, flush, fill } = await setup();
+    await fill('Squat', '8', '40');
+    root.querySelector<HTMLButtonElement>('#add-set')!.click();
+    root.querySelector<HTMLButtonElement>('#add-set')!.click();
+    await flush();
+    expect((await deps.db.listSets('2026-12-01', '2026-12-01')).length).toBe(1);
+  });
+
+  it("accessibilité : l'aide est annoncée, les séances se déplient avec aria-expanded, Supprimer nomme la série", async () => {
+    const { root, click, fill } = await setup([past('a', '2026-11-27', 'Squat', 8, 40)]);
+    expect(root.querySelector('.past-day')!.getAttribute('aria-expanded')).toBe('false');
+    await click('.past-day');
+    expect(root.querySelector('.past-day')!.getAttribute('aria-expanded')).toBe('true');
+    await fill('Squat', '', '');
+    await click('#add-set');
+    expect(root.querySelector('#set-hint')!.getAttribute('role')).toBe('status');
+    await fill('Squat', '5', '');
+    await click('#add-set');
+    expect(root.querySelector('.delete-set')!.getAttribute('aria-label')).toContain('Squat');
+  });
+
   it('accessibilité : champs étiquetés', async () => {
     const { root } = await setup();
     for (const id of ['#set-exercise', '#set-reps', '#set-weight']) expect(root.querySelector(id)!.getAttribute('aria-label')).toBeTruthy();

@@ -30,7 +30,7 @@ export function dayLabel(key: string): string {
       <input id="set-weight" aria-label="Charge en kilos (facultatif)" type="text" inputmode="decimal" placeholder="Charge en kg (si tu veux)"
              [value]="weight()" (input)="weight.set($any($event.target).value)" />
       <button id="add-set" type="button" (click)="add()">Ajouter la série</button>
-      @if (hint()) { <p id="set-hint" class="note">Il me faut un exercice et un nombre de répétitions (la charge est facultative).</p> }
+      @if (hint()) { <p id="set-hint" role="status" class="note">Il me faut un exercice et un nombre de répétitions (la charge est facultative).</p> }
 
       <section id="today-sets">
         <h2>Aujourd'hui</h2>
@@ -39,7 +39,7 @@ export function dayLabel(key: string): string {
             <h3>{{ g.exercise }}</h3>
             <ul>
               @for (s of g.sets; track s.id) {
-                <li class="set-item">{{ format(s) }} <button type="button" class="delete-set" (click)="remove(s.id)">Supprimer</button></li>
+                <li class="set-item">{{ format(s) }} <button type="button" class="delete-set" [attr.aria-label]="'Supprimer : ' + g.exercise + ' ' + format(s)" (click)="remove(s.id)">Supprimer</button></li>
               }
             </ul>
           </div>
@@ -50,7 +50,7 @@ export function dayLabel(key: string): string {
         <section id="past-sessions">
           <h2>Séances passées</h2>
           @for (d of sessions(); track d.dayKey) {
-            <button type="button" class="past-day" (click)="toggle(d.dayKey)">{{ label(d.dayKey) }} · {{ d.exercises.join(', ') }}</button>
+            <button type="button" class="past-day" [attr.aria-expanded]="open() === d.dayKey" (click)="toggle(d.dayKey)">{{ label(d.dayKey) }} · {{ d.exercises.join(', ') }}</button>
             @if (open() === d.dayKey) {
               <div class="past-detail">
                 @for (g of detail(d.dayKey); track g.exercise) {
@@ -88,13 +88,18 @@ export class MuscuComponent implements OnInit {
   detail(key: string) { return groupByExercise(this.all().filter(s => s.dayKey === key).sort((a, b) => a.createdAt.localeCompare(b.createdAt))); }
   toggle(key: string) { this.open.update(o => (o === key ? null : key)); }
 
+  private busy = false;
   async add() {
+    if (this.busy) return;
     const p = parseSetInput(this.exercise(), this.reps(), this.weight());
     if (!p) { this.hint.set(true); return; }
     this.hint.set(false);
-    await saveSet(this.deps, p);
-    this.reps.set('');
-    await this.refresh();
+    this.busy = true;
+    try {
+      await saveSet(this.deps, p);
+      this.reps.set('');
+      await this.refresh();
+    } finally { this.busy = false; }
   }
 
   async remove(id: string) {

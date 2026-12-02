@@ -2,7 +2,7 @@ import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular
 import { updateMemory } from '../../core/coach/memory';
 import { DEPS } from '../../core/deps';
 import { sendToCoach, SILENT_USER_TEXT } from '../../core/coach/session';
-import { STATIC_OPENING } from '../../core/coach/guardrails';
+import { STATIC_OPENING, isEchoSafe } from '../../core/coach/guardrails';
 import { ChatMessage, VoiceId, Win } from '../../core/types';
 import { pickRemembered } from '../../core/wins/wins';
 import { dayKey } from '../../core/dates';
@@ -17,7 +17,7 @@ import { HelpCardComponent } from '../help/help-card.component';
       <p class="coach-line">{{ opening }}</p>
       @if (remembered(); as r) {
         <p id="remembered" class="coach-line">Un jour, tu avais noté : « {{ r.text }} »
-          @if (wins().length > 1) { <button id="another-win" type="button" (click)="another()">Une autre</button> }
+          @if (safeWins().length > 1) { <button id="another-win" type="button" (click)="another()">Une autre</button> }
         </p>
       }
 
@@ -64,7 +64,10 @@ export class CoachComponent implements OnInit, OnDestroy {
   offlineNote = signal(false);
   wins = signal<Win[]>([]);
   private winOffset = signal(0);
-  remembered = computed(() => pickRemembered(this.wins(), dayKey(this.deps.now()), this.winOffset()));
+  /** Ni celles d'aujourd'hui, ni celles qui touchent à la crise, au jugement ou à la nourriture. */
+  safeWins = computed(() => this.wins().filter(w => w.dayKey !== dayKey(this.deps.now()) && isEchoSafe(w.text)));
+  /** Rien pendant une crise : un souvenir de réussite n'a pas sa place à ce moment-là. */
+  remembered = computed(() => (this.crisis() ? null : pickRemembered(this.safeWins(), dayKey(this.deps.now()), this.winOffset())));
   another() { this.winOffset.update(n => n + 1); }
   async ngOnInit() {
     try { this.wins.set(await this.deps.db.listRecentWins(50)); } catch { /* le coach reste utilisable sans rappel */ }

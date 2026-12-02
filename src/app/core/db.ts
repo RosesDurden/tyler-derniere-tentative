@@ -29,6 +29,7 @@ const DEFAULTS: Settings = { apiKey: null, reminderTime: null, voice: 'batman' }
 
 const isStr = (v: unknown): v is string => typeof v === 'string' && v.length > 0;
 const isKcal = (v: unknown) => v === null || (Number.isInteger(v) && (v as number) > 0);
+const isDay = (v: unknown) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
 const isObj = (v: unknown): v is any => typeof v === 'object' && v !== null;
 
 /** Vérifie toute la forme avant de toucher à la base : une sauvegarde abîmée ne doit rien effacer. */
@@ -48,12 +49,12 @@ export function validateBackup(b: any): asserts b is Backup {
   }
   const opt = (v: unknown) => v === undefined ? [] : Array.isArray(v) ? v : bad() as never;
   for (const s of opt(b.sets)) {
-    if (!isObj(s) || !isStr(s.id) || !isStr(s.dayKey) || !isStr(s.createdAt) || !isStr(s.exercise)
+    if (!isObj(s) || !isStr(s.id) || !isDay(s.dayKey) || !isStr(s.createdAt) || !isStr(s.exercise) || s.exercise.length > 60
       || !Number.isInteger(s.reps) || s.reps < 1 || s.reps > 999
       || !(s.weightKg === null || (typeof s.weightKg === 'number' && s.weightKg >= 0 && s.weightKg <= 1000))) bad();
   }
   for (const w of opt(b.wins)) {
-    if (!isObj(w) || !isStr(w.id) || !isStr(w.dayKey) || !isStr(w.createdAt) || !isStr(w.text)) bad();
+    if (!isObj(w) || !isStr(w.id) || !isDay(w.dayKey) || !isStr(w.createdAt) || !isStr(w.text) || w.text.length > 280) bad();
   }
   if (b.memory !== null && b.memory !== undefined && !(isObj(b.memory) && typeof b.memory.summary === 'string' && typeof b.memory.updatedAt === 'string')) bad();
 }

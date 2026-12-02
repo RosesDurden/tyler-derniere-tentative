@@ -31,6 +31,15 @@ describe('BilanComponent', () => {
     expect(root.querySelector('#review')!.textContent).toContain('longue marche');
   });
 
+  it('dit ce qui est envoyé au coach en ligne, et le texte du bilan est annoncé aux lecteurs d\'écran', async () => {
+    const { root, flush } = await setup();
+    expect(root.textContent).toMatch(/envoy/);
+    expect(root.textContent).toMatch(/sans les repas/);
+    root.querySelector<HTMLButtonElement>('#show-review')!.click();
+    await flush();
+    expect(root.querySelector('#review')!.getAttribute('aria-live')).toBe('polite');
+  });
+
   it("rien de noté : la phrase douce, sans appeler l'IA", async () => {
     const { deps, root, flush } = await setup();
     root.querySelector<HTMLButtonElement>('#show-review')!.click();

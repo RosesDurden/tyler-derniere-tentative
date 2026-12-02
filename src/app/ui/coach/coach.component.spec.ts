@@ -31,6 +31,28 @@ describe('CoachComponent', () => {
     expect(root.querySelector('#remembered')!.textContent).not.toBe(first);
   });
 
+  it("le rappel de victoire disparaît pendant une crise", async () => {
+    const { root, flush } = await setup(undefined, async d => { await d.db.addWin(winAt('1', 'Une longue marche')); });
+    await flush();
+    expect(root.querySelector('#remembered')).not.toBeNull();
+    type(root.querySelector<HTMLTextAreaElement>('#coach-input')!, 'je veux mourir');
+    root.querySelector<HTMLButtonElement>('#send')!.click();
+    await flush();
+    expect(root.querySelector('#crisis-card')).not.toBeNull();
+    expect(root.querySelector('#remembered')).toBeNull();
+  });
+
+  it("jamais rappelées : victoires de nourriture, de jugement, de crise, ni celles d'aujourd'hui", async () => {
+    const { root, flush } = await setup(undefined, async d => {
+      await d.db.addWin(winAt('1', 'Une journée sans craquer'));
+      await d.db.addWin(winAt('2', 'Un bon repas léger'));
+      await d.db.addWin(winAt('3', "Pas pensé à mourir"));
+      await d.db.addWin({ id: 't', dayKey: '2026-12-01', createdAt: '2026-12-01T10:00:00.000Z', text: "Une marche ce matin" });
+    });
+    await flush();
+    expect(root.querySelector('#remembered')).toBeNull();
+  });
+
   it("rien à rappeler quand le journal est vide ; une seule victoire : pas de bouton « Une autre »", async () => {
     const empty = await setup();
     await empty.flush();

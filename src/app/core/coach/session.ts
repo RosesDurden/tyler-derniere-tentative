@@ -1,7 +1,7 @@
 import { Deps } from '../deps';
 import { AiError, MODEL_COACH } from '../ai/client';
 import { ChatMessage, ID, VoiceId } from '../types';
-import { buildCoachSystem, CRISIS_FALLBACK_MESSAGE, detectCrisis, FALLBACK_COACH_MESSAGES } from './guardrails';
+import { buildCoachSystem, CRISIS_FALLBACK_MESSAGE, detectCrisis, isEchoSafe, FALLBACK_COACH_MESSAGES } from './guardrails';
 
 export const SILENT_USER_TEXT = "(Je n'ai pas de mots pour l'instant, mais j'ai besoin de compagnie.)";
 export const HISTORY_WINDOW = 20;
@@ -24,9 +24,10 @@ export async function sendToCoach(deps: Deps, sessionId: ID, userText: string, o
 
     const settings = await deps.db.getSettings();
     const memory = await deps.db.getMemory();
-    const wins = (await deps.db.listRecentWins(5)).map(w => w.text);
     // Après un mot de crise, la voix reste douce pour toute la session.
     const crisis = showCrisisCard || history.some(m => m.role === 'user' && detectCrisis(m.text));
+    // Jamais de victoires dans le prompt pendant une crise ; sinon seulement celles qu'on peut renvoyer sans risque, sur une seule ligne.
+    const wins = crisis ? [] : (await deps.db.listRecentWins(20)).filter(w => isEchoSafe(w.text)).slice(0, 5).map(w => w.text.replace(/\s+/g, ' '));
     text = await deps.ask({
       model: MODEL_COACH,
       system: buildCoachSystem(memory?.summary ?? null, crisis ? 'doux' : (opts?.voice ?? settings.voice), wins),

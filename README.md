@@ -39,7 +39,7 @@ La base de données est en version 2 : au premier lancement après mise à jour,
 
 - Données uniquement dans IndexedDB ; export / import manuel dans Réglages (la clé n'est jamais exportée).
 - La clé d'accès est saisie par la personne et reste sur l'appareil.
-- Requêtes réseau : uniquement `https://api.anthropic.com` (conversation, résumé de mémoire, texte de chaque repas).
+- Requêtes réseau : uniquement `https://api.anthropic.com` : conversation, résumé de mémoire, texte de chaque repas, **les dernières notes de « Ce qui va bien »** (hors période de crise, et seulement celles sans mot sensible) et, pour le bilan demandé, les notes des 7 derniers jours et les noms des exercices (jamais les repas, calories ou charges).
 
 ## Liste de contrôle iPhone (à faire par la personne, après mise en ligne)
 

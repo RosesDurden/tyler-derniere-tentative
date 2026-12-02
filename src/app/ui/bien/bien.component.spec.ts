@@ -40,11 +40,33 @@ describe('BienComponent', () => {
     expect(root.querySelector('.win-item')).toBeNull();
   });
 
+  it('limite la longueur à 280 caractères sans rien reprocher', async () => {
+    const { root } = await setup();
+    expect(root.querySelector('#win-text')!.getAttribute('maxlength')).toBe('280');
+  });
+
+  it("un double toucher n'enregistre qu'une fois", async () => {
+    const { deps, root, flush } = await setup();
+    type(root.querySelector<HTMLTextAreaElement>('#win-text')!, 'Une marche');
+    root.querySelector<HTMLButtonElement>('#add-win')!.click();
+    root.querySelector<HTMLButtonElement>('#add-win')!.click();
+    await flush();
+    expect((await deps.db.listRecentWins(5)).length).toBe(1);
+  });
+
+  it('dit simplement ce qui quitte le téléphone ; le bouton Supprimer nomme la victoire', async () => {
+    const { root, click } = await setup();
+    expect(root.textContent).toMatch(/envoy/);
+    type(root.querySelector<HTMLTextAreaElement>('#win-text')!, 'Une marche');
+    await click('#add-win');
+    expect(root.querySelector('.delete-win')!.getAttribute('aria-label')).toContain('Une marche');
+  });
+
   it("aucun compteur ni série à l'écran, champ étiqueté", async () => {
     const { root, click } = await setup();
     type(root.querySelector<HTMLTextAreaElement>('#win-text')!, 'a');
     await click('#add-win');
-    expect(root.textContent).not.toMatch(/\d|streak|série|record|objectif|bravo/i);
+    expect(root.textContent!.replace(/280/g, '')).not.toMatch(/\d|streak|série|record|objectif|bravo/i);
     expect(root.querySelector('#win-text')!.getAttribute('aria-label')).toBeTruthy();
   });
 });
