@@ -4,6 +4,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { routes } from './app.routes';
 
 describe('routes', () => {
+  it('la route bilan existe', () => expect(routes.some(r => r.path === 'bilan')).toBe(true));
   it('la route bien existe', () => expect(routes.some(r => r.path === 'bien')).toBe(true));
   it('la route muscu existe', () => expect(routes.some(r => r.path === 'muscu')).toBe(true));
 

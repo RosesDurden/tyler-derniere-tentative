@@ -1,15 +1,11 @@
 import { Meal } from '../types';
+import { addDaysKey as addDays } from '../dates';
 
 export interface WeekSummary {
   weekStartKey: string; avgMin: number; avgMax: number; daysCounted: number;
   byDay: { dayKey: string; kcalMin: number; kcalMax: number }[];
 }
 
-function addDays(key: string, n: number): string {
-  const [y, m, d] = key.split('-').map(Number);
-  const t = new Date(y, m - 1, d + n);
-  return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
-}
 
 /** La moyenne ne porte que sur les jours qui ont au moins un repas chiffré. */
 export function summarizeWeek(meals: Meal[], weekStartKey: string): WeekSummary | null {

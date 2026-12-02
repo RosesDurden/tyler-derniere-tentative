@@ -14,3 +14,9 @@ export function startOfWeekKey(d: Date): string {
   const sinceMonday = (local.getDay() + 6) % 7;
   return fmt(new Date(y, m - 1, day - sinceMonday));
 }
+
+/** Ajoute (ou retire) des jours à une clé "AAAA-MM-JJ". */
+export function addDaysKey(key: string, n: number): string {
+  const [y, m, d] = key.split('-').map(Number);
+  return fmt(new Date(y, m - 1, d + n));
+}
