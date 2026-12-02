@@ -84,6 +84,16 @@ describe('sendToCoach', () => {
     expect(FALLBACK_COACH_MESSAGES).toContain(r.message.text);
   });
 
+  it("si l'horloge ne bouge pas, la réponse reste classée après le message de la personne", async () => {
+    const deps = await makeTestDeps();
+    const fixed = new Date(2026, 11, 1, 22, 0);
+    deps.now = () => fixed;
+    await sendToCoach(deps, 's1', 'bonsoir');
+    const list = await deps.db.listSessionMessages('s1');
+    expect(list.map(m => m.role)).toEqual(['user', 'coach']);
+    expect(list[1].createdAt > list[0].createdAt).toBe(true);
+  });
+
   it('utilise la voix des réglages ; opts.voice la remplace', async () => {
     const deps = await makeTestDeps();
     await deps.db.saveSettings({ voice: 'tyler' });

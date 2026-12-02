@@ -14,7 +14,7 @@ type Stage = 'idle' | 'proposal' | 'failed' | 'manual';
       <h1>Repas</h1>
 
       <textarea #box id="meal-text" aria-label="Ce que tu as mangé" rows="3" placeholder="Ce que tu as mangé, comme tu veux"
-                [value]="text()" (input)="text.set($any($event.target).value)"></textarea>
+                [value]="text()" (input)="onText($any($event.target).value)"></textarea>
       @if (stage() === 'idle') {
         <button id="estimate" type="button" (click)="runEstimate()">Estimer</button>
       }
@@ -79,6 +79,12 @@ export class MealsComponent implements OnInit {
   private async refresh() {
     const today = dayKey(this.deps.now());
     this.meals.set(await this.deps.db.listMeals(today, today));
+  }
+
+  /** Si le texte change, la proposition ne le décrit plus : on repart de zéro. */
+  onText(v: string) {
+    this.text.set(v);
+    if (this.stage() !== 'idle') { this.proposal.set(null); this.manualError.set(false); this.stage.set('idle'); }
   }
 
   async runEstimate() {

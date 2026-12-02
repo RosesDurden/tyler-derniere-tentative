@@ -18,6 +18,25 @@ async function setup(storagePersist: boolean | undefined = true) {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('SettingsComponent', () => {
+  it("l'adresse du fichier exporté n'est révoquée qu'après un délai (Safari annule sinon le téléchargement)", async () => {
+    const revoke = vi.fn();
+    (URL as any).createObjectURL = () => 'blob:x';
+    (URL as any).revokeObjectURL = revoke;
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    const timers = vi.spyOn(globalThis, 'setTimeout');
+    const { root, flush } = await setup();
+    root.querySelector<HTMLButtonElement>('#export')!.click();
+    await flush();
+    expect(click).toHaveBeenCalled();
+    expect(revoke).not.toHaveBeenCalled();
+    const delayed = timers.mock.calls.find(c => typeof c[1] === 'number' && c[1] >= 5000);
+    expect(delayed).toBeDefined();
+    (delayed![0] as () => void)();
+    expect(revoke).toHaveBeenCalledWith('blob:x');
+    click.mockRestore();
+    timers.mockRestore();
+  });
+
   it('accessibilité : chaque champ a une étiquette', async () => {
     const { root } = await setup();
     for (const id of ['#api-key', '#voice', '#reminder-time'])

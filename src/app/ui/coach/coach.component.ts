@@ -17,7 +17,7 @@ import { HelpCardComponent } from '../help/help-card.component';
       <div aria-live="polite">
       @for (m of messages(); track m.id) {
         <p class="bubble" [class.coach-line]="m.role === 'coach'" [class.mine]="m.role === 'user'">{{ m.text }}</p>
-        @if (m.role === 'coach') {
+        @if (m.role === 'coach' && !fallbackIds().has(m.id)) {
           <div class="feedback">
             <button type="button" class="feedback-helped" [class.chosen]="m.feedback === 'helped'" [attr.aria-pressed]="m.feedback === 'helped'" (click)="rate(m, 'helped')">Ça m'a aidé</button>
             <button type="button" class="feedback-annoyed" [class.chosen]="m.feedback === 'annoyed'" [attr.aria-pressed]="m.feedback === 'annoyed'" (click)="rate(m, 'annoyed')">Ça m'a énervé</button>
@@ -55,6 +55,7 @@ export class CoachComponent implements OnDestroy {
   waiting = signal(false);
   crisis = signal(false);
   offlineNote = signal(false);
+  fallbackIds = signal<ReadonlySet<string>>(new Set());
 
   private async deliver(text: string) {
     this.waiting.set(true);
@@ -65,6 +66,7 @@ export class CoachComponent implements OnDestroy {
       if (r.showCrisisCard) this.crisis.set(true);
       this.messages.update(l => [...l, r.message]);
       this.offlineNote.set(r.usedFallback);
+      if (r.usedFallback) this.fallbackIds.update(s => new Set(s).add(r.message.id));
       this.dirty = true;
     } finally {
       this.waiting.set(false);

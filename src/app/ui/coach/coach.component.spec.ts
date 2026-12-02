@@ -71,6 +71,13 @@ describe('CoachComponent', () => {
     expect(light.length).toBe(1);
   });
 
+  it("pas de boutons de retour sur un message de repli (ils n'apprennent rien au coach)", async () => {
+    const { root, flush } = await setup(async () => { throw new AiError('network'); });
+    root.querySelector<HTMLButtonElement>('#stay-with-me')!.click();
+    await flush();
+    expect(root.querySelector('.feedback')).toBeNull();
+  });
+
   it('« Reste avec moi » envoie le texte silencieux et affiche la réponse', async () => {
     const { deps, root, flush } = await setup();
     root.querySelector<HTMLButtonElement>('#stay-with-me')!.click();

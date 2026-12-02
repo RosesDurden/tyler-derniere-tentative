@@ -24,6 +24,18 @@ describe('MealsComponent', () => {
     expect(root.querySelector('#estimating')!.getAttribute('role')).toBe('status');
   });
 
+  it("modifier le texte après l'estimation efface la proposition : les chiffres suivent toujours le texte", async () => {
+    const { root, click } = await setup(async () => '{"kcalMin":300,"kcalMax":400}');
+    const box = root.querySelector<HTMLTextAreaElement>('#meal-text')!;
+    type(box, 'pâtes');
+    await click('#estimate');
+    expect(root.querySelector('#proposal')).not.toBeNull();
+    type(box, 'pâtes et un yaourt');
+    await new Promise(r => setTimeout(r, 40));
+    expect(root.querySelector('#proposal')).toBeNull();
+    expect(root.querySelector('#estimate')).not.toBeNull();
+  });
+
   it('accessibilité : champ étiqueté', async () => {
     const { root } = await setup(async () => 'x');
     expect(root.querySelector('#meal-text')!.getAttribute('aria-label')).toBeTruthy();

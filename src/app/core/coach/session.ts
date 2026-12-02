@@ -10,7 +10,9 @@ export interface CoachReply { message: ChatMessage; usedFallback: boolean; showC
 
 export async function sendToCoach(deps: Deps, sessionId: ID, userText: string, opts?: { voice?: VoiceId }): Promise<CoachReply> {
   const showCrisisCard = detectCrisis(userText);
-  const createdAt = () => deps.now().toISOString();
+  let last = 0;
+  // Toujours strictement croissant : deux messages ne se classent jamais à égalité.
+  const createdAt = () => { last = Math.max(deps.now().getTime(), last + 1); return new Date(last).toISOString(); };
   let history: ChatMessage[] = [];
   let text: string;
   let usedFallback = false;
