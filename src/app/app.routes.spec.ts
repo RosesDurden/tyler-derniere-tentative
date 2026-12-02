@@ -4,6 +4,8 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { routes } from './app.routes';
 
 describe('routes', () => {
+  it('la route muscu existe', () => expect(routes.some(r => r.path === 'muscu')).toBe(true));
+
   it("une route inconnue affiche l'accueil", async () => {
     TestBed.configureTestingModule({ providers: [provideRouter(routes, withHashLocation())] });
     const harness = await RouterTestingHarness.create();

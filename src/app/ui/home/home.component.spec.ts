@@ -12,6 +12,14 @@ describe('HomeComponent', () => {
     expect(a.getAttribute('href')).toBe('#/coach');
   });
 
+  it('les liens mènent aux écrans, dont Muscu', async () => {
+    TestBed.configureTestingModule({ imports: [HomeComponent], providers: [provideRouter([])] });
+    const fixture = TestBed.createComponent(HomeComponent);
+    await fixture.whenStable();
+    const hrefs = [...(fixture.nativeElement as HTMLElement).querySelectorAll('nav a')].map(a => a.getAttribute('href'));
+    expect(hrefs).toContain('#/muscu');
+  });
+
   it("ne montre aucun chiffre sur l'accueil", async () => {
     TestBed.configureTestingModule({ imports: [HomeComponent], providers: [provideRouter([])] });
     const fixture = TestBed.createComponent(HomeComponent);
