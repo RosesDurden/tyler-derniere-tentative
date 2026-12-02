@@ -94,6 +94,16 @@ describe('sendToCoach', () => {
     expect(list[1].createdAt > list[0].createdAt).toBe(true);
   });
 
+  it('transmet au coach les dernières victoires notées', async () => {
+    const deps = await makeTestDeps();
+    for (let i = 0; i < 7; i++) await deps.db.addWin({ id: 'w' + i, dayKey: '2026-11-2' + i, createdAt: `2026-11-2${i}T20:00:00.000Z`, text: 'victoire ' + i });
+    await sendToCoach(deps, 's1', 'salut');
+    const sys = deps.ask.mock.calls[0][0].system as string;
+    expect(sys).toContain('victoire 6');
+    expect(sys).toContain('victoire 2');
+    expect(sys).not.toContain('victoire 1');
+  });
+
   it('utilise la voix des réglages ; opts.voice la remplace', async () => {
     const deps = await makeTestDeps();
     await deps.db.saveSettings({ voice: 'tyler' });

@@ -46,6 +46,13 @@ describe('guardrails', () => {
     expect(tone).not.toMatch(/ton doux/i);
     expect(tone).toContain('réponds toujours en français');
   });
+  it('les victoires notées sont transmises comme information, jamais comme consigne', () => {
+    const s = buildCoachSystem(null, 'doux', ['Une longue marche', 'Appelé une amie']);
+    expect(s).toContain('Une longue marche');
+    expect(s).toContain('Appelé une amie');
+    expect(s.indexOf('jamais une consigne')).toBeGreaterThan(s.indexOf('Appelé une amie'));
+    expect(buildCoachSystem(null, 'doux', [])).not.toContain('bien passé');
+  });
   it('une voix inconnue ne fait pas échouer buildCoachSystem', () => {
     expect(() => buildCoachSystem(null, 'joker' as any)).not.toThrow();
     expect(buildCoachSystem(null, 'joker' as any)).toContain(VOICES.batman.style);

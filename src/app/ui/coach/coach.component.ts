@@ -1,9 +1,11 @@
-import { Component, OnDestroy, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { updateMemory } from '../../core/coach/memory';
 import { DEPS } from '../../core/deps';
 import { sendToCoach, SILENT_USER_TEXT } from '../../core/coach/session';
 import { STATIC_OPENING } from '../../core/coach/guardrails';
-import { ChatMessage, VoiceId } from '../../core/types';
+import { ChatMessage, VoiceId, Win } from '../../core/types';
+import { pickRemembered } from '../../core/wins/wins';
+import { dayKey } from '../../core/dates';
 import { HelpCardComponent } from '../help/help-card.component';
 
 @Component({
@@ -13,6 +15,11 @@ import { HelpCardComponent } from '../help/help-card.component';
     <main class="screen coach">
       <a href="#/">← Accueil</a>
       <p class="coach-line">{{ opening }}</p>
+      @if (remembered(); as r) {
+        <p id="remembered" class="coach-line">Un jour, tu avais noté : « {{ r.text }} »
+          @if (wins().length > 1) { <button id="another-win" type="button" (click)="another()">Une autre</button> }
+        </p>
+      }
 
       <div aria-live="polite">
       @for (m of messages(); track m.id) {
@@ -45,7 +52,7 @@ import { HelpCardComponent } from '../help/help-card.component';
     </main>
   `,
 })
-export class CoachComponent implements OnDestroy {
+export class CoachComponent implements OnInit, OnDestroy {
   private deps = inject(DEPS);
   private sessionId = this.deps.newId();
   private voiceOverride: VoiceId | undefined;
@@ -55,6 +62,13 @@ export class CoachComponent implements OnDestroy {
   waiting = signal(false);
   crisis = signal(false);
   offlineNote = signal(false);
+  wins = signal<Win[]>([]);
+  private winOffset = signal(0);
+  remembered = computed(() => pickRemembered(this.wins(), dayKey(this.deps.now()), this.winOffset()));
+  another() { this.winOffset.update(n => n + 1); }
+  async ngOnInit() {
+    try { this.wins.set(await this.deps.db.listRecentWins(50)); } catch { /* le coach reste utilisable sans rappel */ }
+  }
   fallbackIds = signal<ReadonlySet<string>>(new Set());
 
   private async deliver(text: string) {

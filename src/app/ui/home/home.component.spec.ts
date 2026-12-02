@@ -18,6 +18,7 @@ describe('HomeComponent', () => {
     await fixture.whenStable();
     const hrefs = [...(fixture.nativeElement as HTMLElement).querySelectorAll('nav a')].map(a => a.getAttribute('href'));
     expect(hrefs).toContain('#/muscu');
+    expect(hrefs).toContain('#/bien');
   });
 
   it("ne montre aucun chiffre sur l'accueil", async () => {

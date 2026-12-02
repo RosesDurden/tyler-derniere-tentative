@@ -24,11 +24,12 @@ export async function sendToCoach(deps: Deps, sessionId: ID, userText: string, o
 
     const settings = await deps.db.getSettings();
     const memory = await deps.db.getMemory();
+    const wins = (await deps.db.listRecentWins(5)).map(w => w.text);
     // Après un mot de crise, la voix reste douce pour toute la session.
     const crisis = showCrisisCard || history.some(m => m.role === 'user' && detectCrisis(m.text));
     text = await deps.ask({
       model: MODEL_COACH,
-      system: buildCoachSystem(memory?.summary ?? null, crisis ? 'doux' : (opts?.voice ?? settings.voice)),
+      system: buildCoachSystem(memory?.summary ?? null, crisis ? 'doux' : (opts?.voice ?? settings.voice), wins),
       messages: window.map(m => ({ role: m.role === 'coach' ? 'assistant' as const : 'user' as const, content: m.text })),
       maxTokens: 600,
     });

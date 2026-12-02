@@ -6,8 +6,9 @@ import { FALLBACK_COACH_MESSAGES, STATIC_OPENING, VOICES } from '../../core/coac
 import { MODEL_LIGHT } from '../../core/ai/client';
 import { makeTestDeps, type } from '../../testing/helpers';
 
-async function setup(ask?: any) {
+async function setup(ask?: any, seed?: (deps: any) => Promise<void>) {
   const deps = await makeTestDeps(ask);
+  if (seed) await seed(deps);
   TestBed.configureTestingModule({ imports: [CoachComponent], providers: [{ provide: DEPS, useValue: deps }] });
   const fixture = TestBed.createComponent(CoachComponent);
   await fixture.whenStable();
@@ -16,7 +17,31 @@ async function setup(ask?: any) {
   return { deps, root, flush };
 }
 
+const winAt = (id: string, text: string) => ({ id, dayKey: '2026-11-2' + id, createdAt: `2026-11-2${id}T20:00:00.000Z`, text });
+
 describe('CoachComponent', () => {
+  it("rappelle une victoire passée, avec « Une autre », sans rien exiger", async () => {
+    const { root, flush } = await setup(undefined, async d => { await d.db.addWin(winAt('1', 'Une longue marche')); await d.db.addWin(winAt('2', 'Appelé une amie')); });
+    await flush();
+    const first = root.querySelector('#remembered')!.textContent!;
+    expect(first).toContain('Un jour, tu avais noté');
+    expect(first).toMatch(/Une longue marche|Appelé une amie/);
+    root.querySelector<HTMLButtonElement>('#another-win')!.click();
+    await flush();
+    expect(root.querySelector('#remembered')!.textContent).not.toBe(first);
+  });
+
+  it("rien à rappeler quand le journal est vide ; une seule victoire : pas de bouton « Une autre »", async () => {
+    const empty = await setup();
+    await empty.flush();
+    expect(empty.root.querySelector('#remembered')).toBeNull();
+    TestBed.resetTestingModule();
+    const one = await setup(undefined, async d => { await d.db.addWin(winAt('1', 'Une longue marche')); });
+    await one.flush();
+    expect(one.root.querySelector('#remembered')).not.toBeNull();
+    expect(one.root.querySelector('#another-win')).toBeNull();
+  });
+
   it("affiche tout de suite STATIC_OPENING, « Reste avec moi » et le lien d'aide, sans attendre l'IA", async () => {
     const { root } = await setup(() => new Promise<string>(() => {}));
     expect(root.textContent).toContain(STATIC_OPENING);
