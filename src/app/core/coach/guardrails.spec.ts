@@ -42,7 +42,7 @@ describe('guardrails', () => {
   });
   it("la consigne de ton ne contredit pas les voix : bienveillant sur le fond, pas « doux » imposé", () => {
     const tone = GUARDRAILS.find(g => /phrases courtes/.test(g))!;
-    expect(tone).toMatch(/bienveillan/);
+    expect(tone).toMatch(/bienveillan/i);
     expect(tone).not.toMatch(/ton doux/i);
     expect(tone).toContain('réponds toujours en français');
   });
