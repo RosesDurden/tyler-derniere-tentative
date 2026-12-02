@@ -23,6 +23,17 @@ if (existsSync(`${dir}/index.html`)) {
   if (/\sonload=/i.test(readFileSync(`${dir}/index.html`, 'utf8'))) errors.push('index.html contient un gestionnaire en ligne (onload=), bloqué par la CSP');
 }
 
+if (existsSync(`${dir}/_headers`)) {
+  const h = readFileSync(`${dir}/_headers`, 'utf8');
+  if (!/frame-ancestors 'none'/.test(h)) errors.push("_headers : frame-ancestors 'none' manquant");
+  if (!/X-Content-Type-Options: nosniff/.test(h)) errors.push('_headers : X-Content-Type-Options manquant');
+  for (const f of ['/ngsw.json', '/ngsw-worker.js', '/index.html']) {
+    if (!new RegExp(`^${f.replace('.', '\\.')}\\s*\\n(\\s+.*\\n)*?\\s+Cache-Control: no-cache`, 'm').test(h)) errors.push(`_headers : ${f} doit être en Cache-Control: no-cache (mises à jour)`);
+  }
+} else if (process.env.HOSTING === 'netlify') {
+  errors.push('fichier manquant : _headers (en-têtes de sécurité pour Netlify)');
+}
+
 if (existsSync(`${dir}/manifest.webmanifest`)) {
   const m = JSON.parse(readFileSync(`${dir}/manifest.webmanifest`, 'utf8'));
   if (m.display !== 'standalone') errors.push('manifeste : display doit valoir standalone');
