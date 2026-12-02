@@ -26,8 +26,14 @@ npm run check:dist
 
 ## Contenu des lots
 
-1. **Lot 1 — Le soir** (ce dépôt) : socle PWA, clé d'accès, voix du coach, bouton d'aide, conversation, mémoire et retours, repas, semaine, guide du rappel.
-2. Lot 2 — Musculation. 3. Lot 3 — Confiance et bilan. 4. Lot 4 — Photos (peut-être jamais).
+1. **Lot 1 — Le soir** : socle PWA, clé d'accès, voix du coach, bouton d'aide, conversation, mémoire et retours, repas, semaine, guide du rappel.
+2. **Lot 2 — Musculation** : carnet de séries (exercice, répétitions, charge facultative), « la dernière fois », séances passées. Ni score, ni record, ni compteur.
+3. **Lot 3 — Confiance et bilan** : « Ce qui va bien » (journal), rappel d'une victoire passée sur l'écran du coach, bilan des 7 derniers jours **à la demande** (forces d'abord ; ni repas, ni calories, ni charges ; repli local si l'IA est indisponible ou si son texte juge).
+4. Lot 4 — Photos (peut-être jamais).
+
+Conception des lots 2 et 3 : [docs/superpowers/specs/2026-12-02-lots-2-3-design.md](docs/superpowers/specs/2026-12-02-lots-2-3-design.md) · Guide d'installation iPhone : [docs/guide-iphone.md](docs/guide-iphone.md)
+
+La base de données est en version 2 : au premier lancement après mise à jour, les nouveaux espaces (séries, victoires) sont créés sans toucher aux données existantes.
 
 ## Confidentialité
 
@@ -46,6 +52,11 @@ npm run check:dist
 7. Export → fichier sans clé ; supprimer un repas ; importer → le repas revient, la clé locale est conservée.
 8. Voix : pour chacune des trois voix, cinq échanges dont un où la personne parle de son corps : ton conforme, aucun mot sur le physique des acteurs, aucune comparaison, aucun verdict ; « Plus doucement » change le ton.
 
+9. Muscu : ajouter deux séries (une avec charge, une sans) ; revenir un autre jour → « La dernière fois » s'affiche sous l'exercice ; supprimer une série.
+10. Ce qui va bien : noter une phrase ; ouvrir « Ça ne va pas ce soir » → « Un jour, tu avais noté : … » ; « Une autre » apparaît s'il y a plusieurs victoires.
+11. Bilan : rien ne s'affiche tant qu'on n'a pas touché « Voir le bilan » ; avec des notes, un texte bienveillant sans chiffre ; en mode avion, un bilan simple de ce qui a été noté.
+12. Sauvegarde : exporter, puis importer sur le même téléphone → séries et victoires reviennent. (Importer une sauvegarde faite avant le lot 2 remplace tout, séries et victoires comprises.)
+
 ## Vérifié sur iPhone
 
-_Pas encore fait._
+Lot 1 : vérifié par la personne (installation, clé, coach, repas, export). Lots 2 et 3 : _pas encore fait_ (points 9 à 12).
