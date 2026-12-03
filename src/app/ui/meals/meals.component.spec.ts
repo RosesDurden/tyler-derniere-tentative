@@ -311,6 +311,16 @@ describe('MealsComponent', () => {
       expect(root.querySelector<HTMLTextAreaElement>('#meal-text')!.value).toBe('pâtes, quinoa, pain');
       expect(root.querySelector('#estimate')).not.toBeNull();
     });
+    it("deux entrées : prendre une photo (appareil) ou en choisir une dans la photothèque", async () => {
+      const { root, flush } = await setupPhoto('{"aliments":["riz"]}');
+      expect(root.querySelector('#photo-file')!.getAttribute('capture')).toBe('environment');
+      const lib = root.querySelector<HTMLInputElement>('#photo-library-file')!;
+      expect(lib.hasAttribute('capture')).toBe(false);
+      expect(root.querySelector('#photo-library')).not.toBeNull();
+      Object.defineProperty(lib, 'files', { value: [new File(['x'], 'p.jpg', { type: 'image/jpeg' })], configurable: true });
+      lib.dispatchEvent(new Event('change')); await flush();
+      expect(root.querySelectorAll('.food-check').length).toBe(1);
+    });
     it("échec du service : message calme, on peut écrire à la main", async () => {
       const { root, pick } = await setupPhoto('bof');
       await pick();

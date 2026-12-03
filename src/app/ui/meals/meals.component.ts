@@ -47,9 +47,11 @@ type Stage = 'idle' | 'proposal' | 'failed' | 'manual' | 'scan' | 'product' | 'p
       @if (stage() === 'idle') {
         <button id="estimate" type="button" (click)="runEstimate()">Estimer</button>
         <button id="scan-open" type="button" (click)="openScan()">Scanner un code-barres</button>
-        <button id="photo-open" type="button" (click)="photoInput.click()">Photo du plat</button>
+        <button id="photo-open" type="button" (click)="photoInput.click()">Prendre une photo</button>
+        <button id="photo-library" type="button" (click)="libraryInput.click()">Choisir une photo</button>
       }
       <input #photoInput id="photo-file" type="file" accept="image/*" capture="environment" hidden (change)="onPhoto($any($event.target))" />
+      <input #libraryInput id="photo-library-file" type="file" accept="image/*" hidden (change)="onPhoto($any($event.target))" />
 
       @if (stage() === 'photo-wait') { <p id="photo-wait" role="status" class="note">Je regarde la photo…</p> }
       @if (stage() === 'photo-fail') {
