@@ -49,6 +49,13 @@ describe('TenuesComponent', () => {
     expect(root.querySelector('#outfit-image')).toBeNull();
   });
 
+  it('429 : on parle de quota ou de crédit, sans accuser le service', async () => {
+    vi.stubGlobal('fetch', async () => ({ ok: false, status: 429, json: async () => ({}) }));
+    const { root, click } = await setup('k');
+    await click('#gen-image');
+    expect(root.querySelector('#image-hint')!.textContent).toMatch(/crédit/);
+  });
+
   it('un échec reste calme', async () => {
     vi.stubGlobal('fetch', async () => ({ ok: false, status: 401, json: async () => ({}) }));
     const { root, click } = await setup('sk-img');
