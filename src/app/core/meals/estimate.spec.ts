@@ -12,11 +12,24 @@ describe('parseEstimate', () => {
     expect(parseEstimate('```json\n{"kcalMin":450,"kcalMax":600}\n```')).toEqual({ kcalMin: 450, kcalMax: 600 });
     expect(parseEstimate('{"kcalMin":500,"kcalMax":500}')).toEqual({ kcalMin: 500, kcalMax: 500 });
   });
+  it("accepte des variantes de formulation : espaces dans les milliers, autres clés, phrase avec « kcal »", () => {
+    expect(parseEstimate('{"kcalMin":"1 200","kcalMax":"1 600"}')).toEqual({ kcalMin: 1200, kcalMax: 1600 });
+    expect(parseEstimate('{"min":900,"max":1100}')).toEqual({ kcalMin: 900, kcalMax: 1100 });
+    expect(parseEstimate('Environ 1 200 à 1 600 kcal pour ce repas.')).toEqual({ kcalMin: 1200, kcalMax: 1600 });
+    expect(parseEstimate('Ça fait 800-1000 kcal.')).toEqual({ kcalMin: 800, kcalMax: 1000 });
+  });
   it('rejette tout le reste', () => {
     for (const bad of ['', 'je ne sais pas', '{"kcalMin":-5,"kcalMax":100}', '{"kcalMin":600,"kcalMax":450}',
       '{"kcalMin":0,"kcalMax":0}', '{"kcalMin":100,"kcalMax":50000}', '{"kcalMin":"abc","kcalMax":1}',
       '{"kcalMin":100}', '[1,2]', '{"kcalMin":null,"kcalMax":null}'])
       expect(parseEstimate(bad)).toBeNull();
+  });
+});
+
+describe('estimateMeal : réponse illisible', () => {
+  it("garde un extrait de la réponse pour le diagnostic", async () => {
+    const deps = await makeTestDeps(async () => "Je ne peux pas estimer sans plus d'informations.");
+    expect(await estimateMeal(deps, 'x')).toMatchObject({ ok: false, reason: 'invalid', detail: expect.stringContaining('plus d\'informations') });
   });
 });
 
@@ -45,7 +58,7 @@ describe('estimateMeal', () => {
   it('réponse absurde donne invalid et rien n\'est enregistré', async () => {
     const deps = await makeTestDeps();
     deps.ask.mockResolvedValue('{"kcalMin":100,"kcalMax":50000}');
-    expect(await estimateMeal(deps, 'pâtes')).toEqual({ ok: false, reason: 'invalid' });
+    expect(await estimateMeal(deps, 'pâtes')).toMatchObject({ ok: false, reason: 'invalid' });
     expect(await deps.db.listMeals('2000-01-01', '2100-01-01')).toEqual([]);
   });
   it('AiError donne { ok:false, reason:<kind> }', async () => {

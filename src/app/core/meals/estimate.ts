@@ -10,19 +10,26 @@ const SYSTEM =
   'Estime les calories d\'un repas décrit en français. Réponds UNIQUEMENT par un JSON de la forme ' +
   '{"kcalMin":<entier>,"kcalMax":<entier>} (fourchette réaliste), sans aucun commentaire ni jugement.';
 
+const num = (v: unknown) => {
+  if (typeof v === 'number') return Math.round(v);
+  if (typeof v === 'string') { const t = v.replace(/[\s\u00a0\u202f]/g, '').replace(',', '.'); if (/^\d+(\.\d+)?$/.test(t)) return Math.round(Number(t)); }
+  return NaN;
+};
+const valid = (kcalMin: number, kcalMax: number): MealEstimate | null =>
+  Number.isInteger(kcalMin) && Number.isInteger(kcalMax) && kcalMin > 0 && kcalMin <= kcalMax && kcalMax <= 6000 ? { kcalMin, kcalMax } : null;
+
+/** Lit le JSON demandé ; à défaut, une phrase du type « environ 1 200 à 1 600 kcal ». */
 export function parseEstimate(raw: string): MealEstimate | null {
   const m = raw.match(/\{[\s\S]*\}/);
-  if (!m) return null;
-  try {
-    const o = JSON.parse(m[0]);
-    const toInt = (v: unknown) => (typeof v === 'number' || (typeof v === 'string' && v.trim() !== '') ? Math.round(Number(v)) : NaN);
-    const kcalMin = toInt(o?.kcalMin), kcalMax = toInt(o?.kcalMax);
-    if (!Number.isInteger(kcalMin) || !Number.isInteger(kcalMax)) return null;
-    if (kcalMin <= 0 || kcalMin > kcalMax || kcalMax > 6000) return null;
-    return { kcalMin, kcalMax };
-  } catch {
-    return null;
+  if (m) {
+    try {
+      const o = JSON.parse(m[0]);
+      const r = valid(num(o?.kcalMin ?? o?.kcal_min ?? o?.min), num(o?.kcalMax ?? o?.kcal_max ?? o?.max));
+      if (r) return r;
+    } catch { /* on essaie la phrase */ }
   }
+  const t = raw.match(/(\d[\d\s\u00a0\u202f.,]*)\s*(?:-|–|—|à|a|et|to)\s*(\d[\d\s\u00a0\u202f.,]*?)\s*kcal/i);
+  return t ? valid(num(t[1].trim()), num(t[2].trim())) : null;
 }
 
 /** Saisie manuelle : entier entre 1 et 20000. */
@@ -37,9 +44,9 @@ export function parseManualKcal(input: string): number | null {
 export async function estimateMeal(deps: Deps, text: string): Promise<EstimateResult> {
   if (!text.trim()) return { ok: false, reason: 'invalid' };
   try {
-    const raw = await deps.ask({ model: MODEL_LIGHT, system: SYSTEM, messages: [{ role: 'user', content: text }], maxTokens: 400 });
+    const raw = await deps.ask({ model: MODEL_LIGHT, system: SYSTEM, messages: [{ role: 'user', content: text }], maxTokens: 600 });
     const estimate = parseEstimate(raw);
-    return estimate ? { ok: true, estimate } : { ok: false, reason: 'invalid' };
+    return estimate ? { ok: true, estimate } : { ok: false, reason: 'invalid', detail: raw.trim().slice(0, 160) };
   } catch (e) {
     return e instanceof AiError ? { ok: false, reason: e.kind, status: e.status, detail: e.detail } : { ok: false, reason: 'invalid' };
   }

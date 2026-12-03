@@ -23,6 +23,7 @@ const FAIL_HINTS: Record<string, string> = {
 export function failText(r: { reason: string; status?: number; detail?: string }): string {
   if (r.detail && /credit balance|billing|credits/i.test(r.detail)) return "Le crédit de ta clé Anthropic semble épuisé : vérifie la facturation sur console.anthropic.com.";
   const base = FAIL_HINTS[r.reason] ?? FAIL_HINTS['invalid'];
+  if (r.reason === 'invalid' && r.detail) return `${base} Réponse reçue : « ${r.detail} »`;
   return r.reason === 'bad-response' && r.status ? `${base} (code ${r.status}${r.detail ? ' : ' + r.detail : ''})` : base;
 }
 
