@@ -84,3 +84,6 @@ Idées de pièces selon l'**occasion** et l'**ambiance**, jamais selon la morpho
 
 ## Tenue à plat (gratuit)
 Chaque tenue est aussi dessinée à plat, dans l'appli (formes simples et couleurs déduites des pièces) : gratuit, hors ligne, sans personne. La génération d'image par clé reste facultative.
+
+## Recettes (`#/recettes`)
+24 idées **végétariennes** (ni viande ni poisson) pour petit déj, collation, avant le sport, déjeuner, dîner, dessert. Ingrédients et étapes courtes, hors ligne. Ton volontairement sans règle : aucune calorie, aucun « léger », aucune morale sur la nourriture (testé). Les desserts sont un repas comme un autre.

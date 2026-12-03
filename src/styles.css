@@ -169,3 +169,9 @@ progress::-moz-progress-bar { background: linear-gradient(90deg, var(--calm), va
 
 /* Tenue à plat */
 .flat { width: 100%; max-width: 260px; display: block; margin: .75rem auto; background: rgba(255,255,255,.04); border-radius: 20px; padding: .5rem; }
+
+/* Recettes */
+.recipe-head { display: block; width: 100%; text-align: left; margin: .4rem 0; }
+.recipe-head small { display: block; opacity: .7; }
+.recipe-body { padding: .25rem 1rem .75rem; }
+.cat-choice[aria-pressed="true"] { outline: 2px solid var(--accent); }
