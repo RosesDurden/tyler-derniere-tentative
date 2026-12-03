@@ -59,7 +59,7 @@ export function validateBackup(b: any): asserts b is Backup {
     if (!isObj(w) || !isStr(w.id) || !isDay(w.dayKey) || !isStr(w.createdAt) || !isStr(w.text) || w.text.length > 280) bad();
   }
   for (const e of opt(b.xp)) {
-    if (!isObj(e) || !isStr(e.id) || !isDay(e.dayKey) || !isStr(e.createdAt) || !['set', 'session', 'win'].includes(e.kind)
+    if (!isObj(e) || !isStr(e.id) || !isDay(e.dayKey) || !isStr(e.createdAt) || !['set', 'session', 'win', 'meal'].includes(e.kind)
       || !Number.isInteger(e.points) || e.points < 0 || e.points > 100) bad();
   }
   if (b.memory !== null && b.memory !== undefined && !(isObj(b.memory) && typeof b.memory.summary === 'string' && typeof b.memory.updatedAt === 'string')) bad();

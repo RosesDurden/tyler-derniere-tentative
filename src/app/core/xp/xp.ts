@@ -2,9 +2,11 @@ import { Deps } from '../deps';
 import { dayKey } from '../dates';
 import { XpEvent } from '../types';
 
-/** L'XP récompense des gestes, jamais des résultats : ni charges, ni corps, ni nourriture. Elle ne baisse jamais. */
-export const POINTS = { set: 5, session: 20, win: 15 } as const;
+/** L'XP récompense des gestes, jamais des résultats : ni charges, ni corps, ni quantités mangées (noter un repas compte pareil avec ou sans chiffres). Elle ne baisse jamais. */
+export const POINTS = { set: 5, session: 20, win: 15, meal: 10 } as const;
 /** Plafond quotidien : ni entraînement à outrance, ni notes compulsives. */
+/** Au plus 3 repas par jour rapportent de l'XP : ni course à la saisie, ni pression à manger. */
+export const MEALS_PER_DAY = 3;
 export const DAILY_CAP = 60;
 
 export const LEVELS: readonly { from: number; name: string }[] = [
@@ -51,3 +53,9 @@ export async function awardForSet(deps: Deps): Promise<number> {
 }
 
 export const awardForWin = (deps: Deps) => grant(deps, [{ kind: 'win', points: POINTS.win }]);
+
+export async function awardForMeal(deps: Deps): Promise<number> {
+  const key = dayKey(deps.now());
+  const done = (await deps.db.listXp(key, key)).filter(e => e.kind === 'meal').length;
+  return done >= MEALS_PER_DAY ? 0 : grant(deps, [{ kind: 'meal', points: POINTS.meal }]);
+}

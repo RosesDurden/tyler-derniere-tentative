@@ -1,6 +1,9 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject, signal, viewChild, ElementRef } from '@angular/core';
 import { DEPS } from '../../core/deps';
 import { estimateMeal, saveMeal, parseManualKcal, MealEstimate } from '../../core/meals/estimate';
+import { awardForMeal } from '../../core/xp/xp';
+import { isBarcode, kcalForGrams, lookupBarcode, Product } from '../../core/meals/barcode';
+import { startScan } from '../../core/meals/scanner';
 import { dayKey } from '../../core/dates';
 import { Meal } from '../../core/types';
 
@@ -14,7 +17,7 @@ const FAIL_HINTS: Record<string, string> = {
   'invalid': "La réponse n'a pas pu être lue comme un nombre.",
 };
 
-type Stage = 'idle' | 'proposal' | 'failed' | 'manual';
+type Stage = 'idle' | 'proposal' | 'failed' | 'manual' | 'scan' | 'product';
 
 @Component({
   selector: 'app-meals',
@@ -27,6 +30,28 @@ type Stage = 'idle' | 'proposal' | 'failed' | 'manual';
                 [value]="text()" (input)="onText($any($event.target).value)"></textarea>
       @if (stage() === 'idle') {
         <button id="estimate" type="button" (click)="runEstimate()">Estimer</button>
+        <button id="scan-open" type="button" (click)="openScan()">Scanner un code-barres</button>
+      }
+
+      @if (stage() === 'scan') {
+        <section id="scan">
+          <video id="scan-video" #video muted playsinline aria-label="Caméra pour le code-barres"></video>
+          <input id="barcode-input" aria-label="Numéro du code-barres" type="text" inputmode="numeric" placeholder="Ou tape le numéro"
+                 [value]="code()" (input)="code.set($any($event.target).value)" />
+          <button id="barcode-go" type="button" (click)="searchCode(code())">Chercher</button>
+          <button id="scan-close" type="button" (click)="closeScan()">Fermer</button>
+          @if (scanHint()) { <p id="scan-hint" role="status" class="note">{{ scanHint() }}</p> }
+        </section>
+      }
+      @if (stage() === 'product' && product()) {
+        <section id="product">
+          <p>{{ product()!.name }} : {{ product()!.kcalPer100g }} kcal pour 100 g</p>
+          <input id="grams" aria-label="Quantité en grammes" type="text" inputmode="decimal" placeholder="Quantité en g"
+                 [value]="grams()" (input)="grams.set($any($event.target).value)" />
+          <button id="use-product" type="button" (click)="useProduct()">Utiliser</button>
+          <button id="scan-close" type="button" (click)="closeScan()">Annuler</button>
+          @if (scanHint()) { <p id="scan-hint" role="status" class="note">{{ scanHint() }}</p> }
+        </section>
       }
 
       @if (waiting()) { <p id="estimating" role="status">Je regarde…</p> }
@@ -74,7 +99,7 @@ type Stage = 'idle' | 'proposal' | 'failed' | 'manual';
     </main>
   `,
 })
-export class MealsComponent implements OnInit {
+export class MealsComponent implements OnInit, OnDestroy {
   private deps = inject(DEPS);
   text = signal('');
   manual = signal('');
@@ -87,7 +112,52 @@ export class MealsComponent implements OnInit {
   failReason = signal<string>('invalid');
   failHint = computed(() => FAIL_HINTS[this.failReason()] ?? FAIL_HINTS['invalid']);
 
+  code = signal('');
+  grams = signal('100');
+  product = signal<Product | null>(null);
+  scanHint = signal('');
+  private stopScan: (() => void) | null = null;
+  private videoRef = viewChild<ElementRef<HTMLVideoElement>>('video');
+
   async ngOnInit() { await this.refresh(); }
+  ngOnDestroy() { this.endCamera(); }
+
+  private endCamera() { this.stopScan?.(); this.stopScan = null; }
+
+  async openScan() {
+    this.code.set(''); this.scanHint.set(''); this.product.set(null); this.stage.set('scan');
+    await new Promise(r => setTimeout(r, 0));
+    const v = this.videoRef()?.nativeElement;
+    if (!v) return;
+    try {
+      this.stopScan = await startScan(v, c => { if (this.stage() === 'scan') void this.searchCode(c); });
+      if (this.stage() !== 'scan') this.endCamera();
+    } catch {
+      this.scanHint.set("La caméra n'est pas disponible : tu peux taper le numéro.");
+    }
+  }
+  closeScan() { this.endCamera(); this.stage.set('idle'); this.scanHint.set(''); }
+
+  async searchCode(c: string) {
+    if (!isBarcode(c)) { this.scanHint.set('Ce numéro ne ressemble pas à un code-barres (8, 12 ou 13 chiffres).'); return; }
+    const r = await lookupBarcode(c);
+    if (!r.ok) {
+      this.scanHint.set(r.reason === 'network' ? 'Pas de connexion pour chercher ce produit.' : "Je n'ai pas trouvé ce produit : tu peux le décrire avec des mots.");
+      return;
+    }
+    this.endCamera();
+    this.product.set(r.product); this.scanHint.set(''); this.stage.set('product');
+  }
+
+  useProduct() {
+    const p = this.product();
+    const g = Number(this.grams().replace(',', '.'));
+    const kcal = p ? kcalForGrams(p.kcalPer100g, g) : null;
+    if (!p || kcal === null) { this.scanHint.set('Entre une quantité en grammes (par exemple 150).'); return; }
+    this.text.set(`${p.name}, ${Math.round(g)} g`);
+    this.proposal.set({ kcalMin: kcal, kcalMax: kcal });
+    this.scanHint.set(''); this.stage.set('proposal');
+  }
 
   private async refresh() {
     const today = dayKey(this.deps.now());
@@ -127,6 +197,7 @@ export class MealsComponent implements OnInit {
 
   private async store(box: HTMLTextAreaElement, kcal: MealEstimate | null) {
     await saveMeal(this.deps, this.text(), kcal);
+    await awardForMeal(this.deps); // en silence : aucun chiffre sur cet écran
     this.reset(box);
     await this.refresh();
   }

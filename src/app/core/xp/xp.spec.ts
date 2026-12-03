@@ -1,6 +1,6 @@
 import { makeTestDeps } from '../../testing/helpers';
 import { XpEvent } from '../types';
-import { awardForSet, awardForWin, totalXp, levelFor, POINTS, DAILY_CAP, LEVELS } from './xp';
+import { awardForSet, awardForWin, awardForMeal, totalXp, levelFor, POINTS, DAILY_CAP, LEVELS } from './xp';
 
 const ev = (id: string, dayKey: string, points: number, kind: XpEvent['kind'] = 'set'): XpEvent =>
   ({ id, dayKey, createdAt: dayKey + 'T18:00:00.000Z', kind, points });
@@ -70,5 +70,21 @@ describe('levelFor', () => {
   });
   it('les noms sont neutres et ne parlent ni de corps ni de série', () => {
     for (const l of LEVELS) expect(l.name).not.toMatch(/corps|poids|physique|série|streak|musclé|fort|gros|maigre/i);
+  });
+});
+
+describe('awardForMeal', () => {
+  it('noter un repas : +10, trois fois par jour au plus, sans rien dire du contenu', async () => {
+    const deps = await makeTestDeps();
+    expect(await awardForMeal(deps)).toBe(POINTS.meal);
+    expect(await awardForMeal(deps)).toBe(POINTS.meal);
+    expect(await awardForMeal(deps)).toBe(POINTS.meal);
+    expect(await awardForMeal(deps)).toBe(0);
+    expect((await deps.db.listXp('2026-12-01', '2026-12-01')).every(e => e.kind === 'meal')).toBe(true);
+  });
+  it('respecte le plafond du jour', async () => {
+    const deps = await makeTestDeps();
+    await deps.db.addXp(ev('x', '2026-12-01', DAILY_CAP - 4, 'session'));
+    expect(await awardForMeal(deps)).toBe(4);
   });
 });

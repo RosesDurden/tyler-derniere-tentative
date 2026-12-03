@@ -9,7 +9,7 @@ export interface WorkoutSet { id: ID; dayKey: string; createdAt: string; exercis
 /** Une chose qui s'est bien passée, notée par la personne. */
 export interface Win { id: ID; dayKey: string; createdAt: string; text: string }
 /** Un gain d'XP : le journal ne contient que des gains, il ne baisse jamais. */
-export interface XpEvent { id: ID; dayKey: string; createdAt: string; kind: 'set' | 'session' | 'win'; points: number }
+export interface XpEvent { id: ID; dayKey: string; createdAt: string; kind: 'set' | 'session' | 'win' | 'meal'; points: number }
 export interface MemoryNote { summary: string; updatedAt: string }
 /** Sauvegarde exportable : jamais la clé d'accès. */
 export interface Backup { version: 1; exportedAt: string; reminderTime: string | null; voice: VoiceId; messages: ChatMessage[]; meals: Meal[]; memory: MemoryNote | null; sets?: WorkoutSet[]; wins?: Win[]; xp?: XpEvent[] }

@@ -150,3 +150,6 @@ progress::-moz-progress-bar { background: linear-gradient(90deg, var(--calm), va
 .exo-head small { display: block; opacity: .7; }
 .exo-body { padding: .25rem 1rem .75rem; }
 .program-session { margin: 1rem 0; }
+
+/* Scanner de code-barres */
+#scan-video { width: 100%; max-height: 40vh; border-radius: 16px; background: #000; object-fit: cover; margin-bottom: .5rem; }

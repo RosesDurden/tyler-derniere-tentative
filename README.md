@@ -41,7 +41,7 @@ La base de données est en version 2 : au premier lancement après mise à jour,
 
 - Données uniquement dans IndexedDB ; export / import manuel dans Réglages (la clé n'est jamais exportée).
 - La clé d'accès est saisie par la personne et reste sur l'appareil.
-- Requêtes réseau : uniquement `https://api.anthropic.com` : conversation, résumé de mémoire, texte de chaque repas, **les dernières notes de « Ce qui va bien »** (hors période de crise, et seulement celles sans mot sensible) et, pour le bilan demandé, les notes des 7 derniers jours et les noms des exercices (jamais les repas, calories ou charges).
+- Requêtes réseau : `https://world.openfoodfacts.org` (seulement le numéro d'un code-barres que tu scannes, sans clé ni donnée personnelle) et `https://api.anthropic.com` : conversation, résumé de mémoire, texte de chaque repas, **les dernières notes de « Ce qui va bien »** (hors période de crise, et seulement celles sans mot sensible) et, pour le bilan demandé, les notes des 7 derniers jours et les noms des exercices (jamais les repas, calories ou charges).
 
 ## Liste de contrôle iPhone (à faire par la personne, après mise en ligne)
 
@@ -67,3 +67,8 @@ Lot 1 : vérifié par la personne (installation, clé, coach, repas, export). Lo
 ## Muscu : programme, exercices, repos
 - `#/programme` : deux séances à alterner, sans jour imposé ; `#/exercices` : fiches de technique (gestes, erreur fréquente) ; minuteur de repos (60 s à 3 min) après chaque série ; « Une idée pour aujourd'hui » seulement sur demande, toujours avec la possibilité de refaire pareil.
 - Rien sur l'apparence, le poids ou l'alimentation ; pour l'alimentation et la douleur, renvoi vers un professionnel.
+
+## Repas : code-barres et XP
+- « Scanner un code-barres » (écran Repas) : caméra (Safari iPhone : via une bibliothèque de lecture chargée seulement à ce moment-là) ou numéro tapé ; Open Food Facts donne les kcal pour 100 g, tu indiques la quantité, la proposition passe par « Garder / Corriger » comme d'habitude. Produit introuvable : on décrit avec des mots.
+- XP : noter un repas rapporte +10, avec ou sans chiffres, 3 fois par jour au plus ; jamais affiché sur l'écran Repas (visible seulement sur Muscu).
+- À tester sur iPhone : autorisation de la caméra dans l'app installée, lecture d'un vrai code.

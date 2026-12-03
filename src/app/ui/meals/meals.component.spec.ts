@@ -135,4 +135,49 @@ describe('MealsComponent', () => {
     expect(await deps.db.listMeals('2026-12-01', '2026-12-01')).toEqual([]);
     expect(root.querySelector('#manual-kcal')).not.toBeNull();
   });
+
+  it("noter un repas rapporte de l'XP, avec ou sans chiffres, sans rien afficher ici", async () => {
+    const { deps, root, click, flush } = await setup(async () => '{"kcalMin":300,"kcalMax":400}');
+    const box = root.querySelector<HTMLTextAreaElement>('#meal-text')!;
+    type(box, 'pâtes'); await flush();
+    await click('#estimate'); await click('#keep');
+    type(box, 'pain'); await flush();
+    await click('#estimate'); await click('#no-numbers');
+    expect((await deps.db.listXp('2026-12-01', '2026-12-01')).map(e => [e.kind, e.points])).toEqual([['meal', 10], ['meal', 10]]);
+    expect(root.textContent).not.toMatch(/XP/);
+  });
+
+  describe('code-barres', () => {
+    afterEach(() => vi.unstubAllGlobals());
+    const product = { status: 1, product: { product_name: 'Skyr citron', brands: 'Siggi', nutriments: { 'energy-kcal_100g': 63 } } };
+
+    it('un numéro tapé trouve le produit ; la quantité donne une proposition à garder', async () => {
+      vi.stubGlobal('fetch', async () => ({ ok: true, status: 200, json: async () => product }));
+      const { deps, root, click, flush } = await setup(async () => '');
+      await click('#scan-open');
+      type(root.querySelector<HTMLInputElement>('#barcode-input')!, '3017620422003'); await flush();
+      await click('#barcode-go');
+      expect(root.querySelector('#product')!.textContent).toContain('Skyr citron (Siggi)');
+      type(root.querySelector<HTMLInputElement>('#grams')!, '150'); await flush();
+      await click('#use-product');
+      expect(root.querySelector<HTMLTextAreaElement>('#meal-text')!.value).toBe('Skyr citron (Siggi), 150 g');
+      expect(root.querySelector('#proposal')!.textContent).toContain('95 – 95');
+      await click('#keep');
+      expect((await deps.db.listMeals('2026-12-01', '2026-12-01'))[0]).toMatchObject({ kcalMin: 95, kcalMax: 95 });
+    });
+
+    it('numéro invalide ou produit inconnu : message calme, on peut continuer avec des mots', async () => {
+      vi.stubGlobal('fetch', async () => ({ ok: true, status: 200, json: async () => ({ status: 0 }) }));
+      const { root, click, flush } = await setup(async () => '');
+      await click('#scan-open');
+      type(root.querySelector<HTMLInputElement>('#barcode-input')!, '123'); await flush();
+      await click('#barcode-go');
+      expect(root.querySelector('#scan-hint')!.textContent).toMatch(/numéro/);
+      type(root.querySelector<HTMLInputElement>('#barcode-input')!, '3017620422003'); await flush();
+      await click('#barcode-go');
+      expect(root.querySelector('#scan-hint')!.textContent).toMatch(/pas trouvé/);
+      await click('#scan-close');
+      expect(root.querySelector('#barcode-input')).toBeNull();
+    });
+  });
 });
