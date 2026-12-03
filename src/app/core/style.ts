@@ -59,3 +59,15 @@ export function look(name: string): { kind: Kind; color: string } {
   const color = COLORS.find(([re]) => re.test(n))?.[1] ?? DEFAULT_COLOR[kind];
   return { kind, color };
 }
+
+/** Sites de mode pour hommes (pages d'accueil seulement : pas de lien profond qui casserait). */
+export const SITES: readonly { name: string; url: string; about: string }[] = [
+  { name: 'Zalando', url: 'https://www.zalando.fr/', about: 'Très grand choix de marques, retours simples.' },
+  { name: 'ASOS', url: 'https://www.asos.com/fr/', about: 'Tendances actuelles, large gamme de styles.' },
+  { name: 'Uniqlo', url: 'https://www.uniqlo.com/fr/fr/', about: 'Basiques bien faits, couleurs unies.' },
+  { name: 'Zara', url: 'https://www.zara.com/fr/', about: 'Looks du moment, coupes actuelles.' },
+  { name: 'Jules', url: 'https://www.jules.com/', about: 'Mode masculine accessible, du quotidien au travail.' },
+  { name: 'Celio', url: 'https://www.celio.com/', about: 'Basiques et pièces tendance à prix doux.' },
+  { name: 'Vinted', url: 'https://www.vinted.fr/', about: "Vêtements d'occasion, bonnes affaires." },
+  { name: 'Bonne Gueule', url: 'https://www.bonnegueule.fr/', about: 'Magazine de style masculin : idées et conseils.' },
+];

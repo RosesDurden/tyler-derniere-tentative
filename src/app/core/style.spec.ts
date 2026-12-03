@@ -1,4 +1,4 @@
-import { OCCASIONS, AMBIANCES, outfitFor, shopLinks, look } from './style';
+import { OCCASIONS, AMBIANCES, outfitFor, shopLinks, look, SITES } from './style';
 
 const BANNED = /corps|ventre|poids|minc|gros|maigr|affin|silhouette|morpho|taille|flatt|cach|camoufl|valeur|calori|musclé|carrure|ép(au|)les larges/i;
 
@@ -43,5 +43,13 @@ describe('look (dessin à plat)', () => {
       expect(['top', 'bottom', 'jacket', 'shoes', 'watch', 'sock']).toContain(look(p.name).kind);
       expect(look(p.name).color).toMatch(/^#[0-9a-f]{6}$/);
     }
+  });
+});
+
+describe('SITES', () => {
+  it('au moins 6 sites, https, sans doublon, sans propos sur le corps', () => {
+    expect(SITES.length).toBeGreaterThanOrEqual(6);
+    expect(new Set(SITES.map(s => s.url)).size).toBe(SITES.length);
+    for (const s of SITES) { expect(s.url).toMatch(/^https:\/\/[a-z0-9.-]+\/([a-z]{2}\/){0,2}$/); expect(s.about).not.toMatch(BANNED); }
   });
 });

@@ -1,7 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { DEPS } from '../../core/deps';
 import { ImageMode, buildImagePrompt, generateImage } from '../../core/image/generate';
-import { AMBIANCES, OCCASIONS, look, outfitFor, shopLinks } from '../../core/style';
+import { AMBIANCES, OCCASIONS, SITES, look, outfitFor, shopLinks } from '../../core/style';
 
 const IMAGE_HINTS: Record<string, string> = {
   'no-key': "Il faut d'abord ajouter une clé pour les images dans Réglages.",
@@ -75,6 +75,14 @@ const IMAGE_HINTS: Record<string, string> = {
           <button id="image-close" type="button" (click)="image.set(null)">Fermer</button>
         }
       </section>
+      <section id="sites">
+        <h2>Sites tendances pour hommes</h2>
+        <ul>
+          @for (x of sites; track x.url) {
+            <li><a class="site-link" [href]="x.url" target="_blank" rel="noopener noreferrer">{{ x.name }}</a> : {{ x.about }}</li>
+          }
+        </ul>
+      </section>
       <p class="note">Ce sont des modèles connus, mais je ne vérifie ni leur disponibilité ni leur prix. Les liens ouvrent une recherche sur un autre site ; rien n'est acheté ni envoyé d'ici. Prends le temps, ou pas du tout : porter ce qui te plaît déjà est très bien.</p>
     </main>
   `,
@@ -108,4 +116,5 @@ export class TenuesComponent {
   ambiance = signal<typeof AMBIANCES[number]['id']>('sobre');
   outfit = computed(() => outfitFor(this.occasion(), this.ambiance()));
   links = shopLinks;
+  sites = SITES;
 }

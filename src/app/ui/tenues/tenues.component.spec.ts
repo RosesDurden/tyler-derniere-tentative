@@ -55,6 +55,13 @@ describe('TenuesComponent', () => {
     expect(hrefs).toEqual(['https://chatgpt.com/', 'https://gemini.google.com/app']);
   });
 
+  it('propose des sites de mode pour hommes, ouverts hors de l\'appli', async () => {
+    const { root } = await setup();
+    const links = root.querySelectorAll<HTMLAnchorElement>('#sites a.site-link');
+    expect(links.length).toBeGreaterThanOrEqual(6);
+    for (const a of Array.from(links)) { expect(a.target).toBe('_blank'); expect(a.rel).toContain('noopener'); expect(a.href).toMatch(/^https:/); }
+  });
+
   it("sans clé d'images : un renvoi calme vers Réglages, aucun appel", async () => {
     const f = vi.fn(); vi.stubGlobal('fetch', f);
     const { root, click } = await setup();
