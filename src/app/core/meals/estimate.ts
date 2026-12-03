@@ -4,7 +4,7 @@ import { Meal, MOODS } from '../types';
 import { dayKey } from '../dates';
 
 export interface MealEstimate { kcalMin: number; kcalMax: number }
-export type EstimateResult = { ok: true; estimate: MealEstimate } | { ok: false; reason: AiErrorKind | 'invalid' };
+export type EstimateResult = { ok: true; estimate: MealEstimate } | { ok: false; reason: AiErrorKind | 'invalid'; status?: number; detail?: string };
 
 const SYSTEM =
   'Estime les calories d\'un repas décrit en français. Réponds UNIQUEMENT par un JSON de la forme ' +
@@ -41,7 +41,7 @@ export async function estimateMeal(deps: Deps, text: string): Promise<EstimateRe
     const estimate = parseEstimate(raw);
     return estimate ? { ok: true, estimate } : { ok: false, reason: 'invalid' };
   } catch (e) {
-    return { ok: false, reason: e instanceof AiError ? e.kind : 'invalid' };
+    return e instanceof AiError ? { ok: false, reason: e.kind, status: e.status, detail: e.detail } : { ok: false, reason: 'invalid' };
   }
 }
 

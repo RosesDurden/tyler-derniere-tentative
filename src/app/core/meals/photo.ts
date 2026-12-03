@@ -5,7 +5,7 @@ const SYSTEM =
   "Tu vois la photo d'un repas. Liste les aliments que tu reconnais, en français, au plus 12, sans quantité, sans jugement, " +
   'sans commentaire. Réponds UNIQUEMENT par un JSON de la forme {"aliments":["…","…"]}. Si tu ne reconnais rien, {"aliments":[]}.';
 
-export type FoodsResult = { ok: true; foods: string[] } | { ok: false; reason: AiErrorKind | 'invalid' };
+export type FoodsResult = { ok: true; foods: string[] } | { ok: false; reason: AiErrorKind | 'invalid'; status?: number; detail?: string };
 export interface FoodItem { name: string; ok: boolean; fix: string; qty: number }
 export const MAX_QTY = 20;
 export const clampQty = (n: number) => Math.min(MAX_QTY, Math.max(1, Math.round(Number.isFinite(n) ? n : 1)));
@@ -33,7 +33,7 @@ export async function identifyFoods(deps: Deps, jpegBase64: string): Promise<Foo
     const foods = parseFoods(raw);
     return foods ? { ok: true, foods } : { ok: false, reason: 'invalid' };
   } catch (e) {
-    return { ok: false, reason: e instanceof AiError ? e.kind : 'invalid' };
+    return e instanceof AiError ? { ok: false, reason: e.kind, status: e.status, detail: e.detail } : { ok: false, reason: 'invalid' };
   }
 }
 

@@ -15,6 +15,15 @@ async function setup(answer: () => Promise<string>) {
   return { deps, root, flush, click };
 }
 
+import { failText } from './meals.component';
+describe('failText', () => {
+  it("crédit épuisé : message clair ; refus inattendu : code et motif ; autres : message habituel", () => {
+    expect(failText({ reason: 'bad-response', status: 400, detail: 'Your credit balance is too low to access the API' })).toContain('crédit');
+    expect(failText({ reason: 'bad-response', status: 404, detail: 'model: x' })).toContain('(code 404 : model: x)');
+    expect(failText({ reason: 'network' })).toContain('connexion');
+  });
+});
+
 describe('MealsComponent', () => {
   it("pendant l'estimation, un signe discret montre que ça travaille", async () => {
     const { root, flush } = await setup(() => new Promise<string>(() => {}));

@@ -19,6 +19,13 @@ const FAIL_HINTS: Record<string, string> = {
   'invalid': "La réponse n'a pas pu être lue comme un nombre.",
 };
 
+/** Message calme ; pour un refus inattendu, le code et le motif donné par le service aident à comprendre. */
+export function failText(r: { reason: string; status?: number; detail?: string }): string {
+  if (r.detail && /credit balance|billing|credits/i.test(r.detail)) return "Le crédit de ta clé Anthropic semble épuisé : vérifie la facturation sur console.anthropic.com.";
+  const base = FAIL_HINTS[r.reason] ?? FAIL_HINTS['invalid'];
+  return r.reason === 'bad-response' && r.status ? `${base} (code ${r.status}${r.detail ? ' : ' + r.detail : ''})` : base;
+}
+
 type Stage = 'idle' | 'proposal' | 'failed' | 'manual' | 'scan' | 'product' | 'photo' | 'photo-wait' | 'photo-fail';
 
 @Component({
@@ -188,7 +195,8 @@ export class MealsComponent implements OnInit, OnDestroy {
   open = signal<string | null>(null);
   waiting = signal(false);
   failReason = signal<string>('invalid');
-  failHint = computed(() => FAIL_HINTS[this.failReason()] ?? FAIL_HINTS['invalid']);
+  failDetail = signal<{ status?: number; detail?: string }>({});
+  failHint = computed(() => failText({ reason: this.failReason(), ...this.failDetail() }));
 
   code = signal('');
   grams = signal('100');
@@ -225,7 +233,7 @@ export class MealsComponent implements OnInit, OnDestroy {
     const r = await estimateMeal(this.deps, m.text);
     this.reBusy.set(null);
     if (r.ok) { await this.deps.db.updateMeal({ ...m, kcalMin: r.estimate.kcalMin, kcalMax: r.estimate.kcalMax }); await this.refresh(); return; }
-    this.reHint.set(FAIL_HINTS[r.reason] ?? FAIL_HINTS['invalid']);
+    this.reHint.set(failText(r));
     this.reManual.set(''); this.reFail.set(m.id);
   }
   async reSaveManual(m: Meal) {
@@ -250,7 +258,7 @@ export class MealsComponent implements OnInit, OnDestroy {
     if (r.ok && r.foods.length) {
       this.foods.set(r.foods.map(name => ({ name, ok: false, fix: '', qty: 1 }))); this.extraFood.set(''); this.stage.set('photo');
     } else {
-      this.photoHint.set(r.ok ? "Je n'ai rien reconnu sur la photo." : (r.reason === 'invalid' ? "Je n'ai pas pu lire la réponse pour cette photo." : (FAIL_HINTS[r.reason] ?? FAIL_HINTS['invalid'])));
+      this.photoHint.set(r.ok ? "Je n'ai rien reconnu sur la photo." : (r.reason === 'invalid' ? "Je n'ai pas pu lire la réponse pour cette photo." : failText(r)));
       this.stage.set('photo-fail');
     }
   }
@@ -324,7 +332,7 @@ export class MealsComponent implements OnInit, OnDestroy {
     this.waiting.set(true);
     const r = await estimateMeal(this.deps, this.text());
     this.waiting.set(false);
-    if (r.ok) { this.proposal.set(r.estimate); this.stage.set('proposal'); } else { this.failReason.set(r.reason); this.stage.set('failed'); }
+    if (r.ok) { this.proposal.set(r.estimate); this.stage.set('proposal'); } else { this.failReason.set(r.reason); this.failDetail.set({ status: r.status, detail: r.detail }); this.stage.set('failed'); }
   }
 
   detail(m: Meal) {

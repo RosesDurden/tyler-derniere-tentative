@@ -50,4 +50,9 @@ describe('makeAsk', () => {
     const body = JSON.parse(f.mock.calls[0][1].body);
     expect(body.messages[0].content[0]).toEqual({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: 'AAAA' } });
   });
+  it("un refus inattendu garde le code et le motif du service (jamais le contenu envoyé)", async () => {
+    const f = vi.fn().mockResolvedValue(ok({ error: { type: 'invalid_request_error', message: 'Your credit balance is too low' } }, 400));
+    const err = await makeAsk(async () => 'k', f)(req).catch(e => e);
+    expect(err).toMatchObject({ kind: 'bad-response', status: 400, detail: 'Your credit balance is too low' });
+  });
 });
