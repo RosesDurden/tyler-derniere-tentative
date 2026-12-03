@@ -1,5 +1,5 @@
 import { openDB, IDBPDatabase } from 'idb';
-import { Backup, ChatMessage, ID, Meal, MemoryNote, Settings, VOICE_IDS, WorkoutSet, Win, XpEvent } from './types';
+import { Backup, ChatMessage, ID, Meal, MemoryNote, MOODS, Settings, VOICE_IDS, WorkoutSet, Win, XpEvent } from './types';
 import { isFavoriteId } from './recipes-gen';
 
 export interface AppDb {
@@ -28,7 +28,7 @@ export interface AppDb {
   importAll(b: Backup): Promise<void>;
 }
 
-const DEFAULTS: Settings = { apiKey: null, reminderTime: null, voice: 'batman', showXp: true, imageKey: null, favorites: [] };
+const DEFAULTS: Settings = { apiKey: null, reminderTime: null, voice: 'batman', showXp: true, imageKey: null, favorites: [], observationStart: null, observationEnd: null };
 
 const isStr = (v: unknown): v is string => typeof v === 'string' && v.length > 0;
 const isKcal = (v: unknown) => v === null || (Number.isInteger(v) && (v as number) > 0);
@@ -49,6 +49,10 @@ export function validateBackup(b: any): asserts b is Backup {
   for (const m of b.meals) {
     if (!isObj(m) || !isStr(m.id) || !isStr(m.dayKey) || !isStr(m.createdAt) || typeof m.text !== 'string'
       || !isKcal(m.kcalMin) || !isKcal(m.kcalMax)) bad();
+    if ((m.mood !== undefined && !(MOODS as readonly unknown[]).includes(m.mood))
+      || (m.context !== undefined && !(typeof m.context === 'string' && m.context.length <= 140))
+      || (m.eatenAt !== undefined && !(typeof m.eatenAt === 'string' && !Number.isNaN(Date.parse(m.eatenAt))))
+      || (m.recipeId !== undefined && !isFavoriteId(m.recipeId))) bad();
   }
   const opt = (v: unknown) => v === undefined ? [] : Array.isArray(v) ? v : bad() as never;
   for (const s of opt(b.sets)) {
@@ -62,6 +66,9 @@ export function validateBackup(b: any): asserts b is Backup {
   for (const e of opt(b.xp)) {
     if (!isObj(e) || !isStr(e.id) || !isDay(e.dayKey) || !isStr(e.createdAt) || !['set', 'session', 'win', 'meal'].includes(e.kind)
       || !Number.isInteger(e.points) || e.points < 0 || e.points > 100) bad();
+  }
+  for (const k of ['observationStart', 'observationEnd'] as const) {
+    if (b[k] !== undefined && b[k] !== null && !(isDay(b[k]) && !Number.isNaN(Date.parse(b[k])))) bad();
   }
   for (const f of opt(b.favorites)) if (!isFavoriteId(f)) bad();
   if (b.favorites !== undefined && b.favorites.length > 500) bad();
@@ -163,6 +170,8 @@ export async function openAppDb(name = 'compagnon'): Promise<AppDb> {
         wins: await db.getAll('wins'),
         xp: await db.getAll('xp'),
         favorites: s.favorites,
+        observationStart: s.observationStart,
+        observationEnd: s.observationEnd,
       };
     },
     async importAll(b) {
@@ -184,7 +193,7 @@ export async function openAppDb(name = 'compagnon'): Promise<AppDb> {
       for (const w of b.wins ?? []) await tx.objectStore('wins').put(w);
       if (b.memory) await tx.objectStore('memory').put(b.memory, 'main');
       const cur = { ...DEFAULTS, ...((await tx.objectStore('settings').get('main')) ?? {}) };
-      await tx.objectStore('settings').put({ ...cur, reminderTime: b.reminderTime, voice: b.voice, ...(b.favorites !== undefined ? { favorites: b.favorites } : {}) }, 'main');
+      await tx.objectStore('settings').put({ ...cur, reminderTime: b.reminderTime, voice: b.voice, ...(b.favorites !== undefined ? { favorites: b.favorites } : {}), ...(b.observationStart !== undefined ? { observationStart: b.observationStart } : {}), ...(b.observationEnd !== undefined ? { observationEnd: b.observationEnd } : {}) }, 'main');
       await tx.done;
     },
   };

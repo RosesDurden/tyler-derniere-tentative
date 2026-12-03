@@ -136,10 +136,10 @@ describe('AppDb lots 2 et 3', () => {
 
 describe('AppDb', () => {
   it('réglages par défaut puis fusionnés', async () => {
-    expect(await db.getSettings()).toEqual({ apiKey: null, reminderTime: null, voice: 'batman', showXp: true, imageKey: null, favorites: [] });
+    expect(await db.getSettings()).toEqual({ apiKey: null, reminderTime: null, voice: 'batman', showXp: true, imageKey: null, favorites: [], observationStart: null, observationEnd: null });
     await db.saveSettings({ apiKey: 'sk-1' });
     const s = await db.saveSettings({ voice: 'tyler' });
-    expect(s).toEqual({ apiKey: 'sk-1', reminderTime: null, voice: 'tyler', showXp: true, imageKey: null, favorites: [] });
+    expect(s).toEqual({ apiKey: 'sk-1', reminderTime: null, voice: 'tyler', showXp: true, imageKey: null, favorites: [], observationStart: null, observationEnd: null });
     expect(await db.getSettings()).toEqual(s);
   });
   it("messages d'une session dans l'ordre, feedback enregistré", async () => {
@@ -191,7 +191,7 @@ describe('AppDb', () => {
     expect((await db.listMeals('2026-12-01', '2026-12-03')).map(m => m.id)).toEqual(['new']);
     expect(await db.listSessionMessages('s1')).toEqual([]);
     expect((await db.listSessionMessages('s9')).length).toBe(1);
-    expect(await db.getSettings()).toEqual({ apiKey: 'sk-keep', reminderTime: '22:00', voice: 'doux', showXp: true, imageKey: null, favorites: [] });
+    expect(await db.getSettings()).toEqual({ apiKey: 'sk-keep', reminderTime: '22:00', voice: 'doux', showXp: true, imageKey: null, favorites: [], observationStart: null, observationEnd: null });
     expect((await db.getMemory())!.summary).toBe('m');
   });
   describe('sauvegarde invalide : rien n\'est effacé', () => {
@@ -254,5 +254,39 @@ describe('favoris de recettes', () => {
     expect((await db.getSettings()).favorites).toEqual(['crumble']);
     await expect(db.importAll({ ...b, favorites: ['<x>'] } as any)).rejects.toThrow();
     await expect(db.importAll({ ...b, favorites: 'x' } as any)).rejects.toThrow();
+  });
+});
+
+describe('observation : champs de repas et période', () => {
+  it('période vide par défaut ; repas enrichi et dates sauvegardés puis restaurés', async () => {
+    const db = await openAppDb('obs-' + Math.random());
+    expect(await db.getSettings()).toMatchObject({ observationStart: null, observationEnd: null });
+    await db.saveSettings({ observationStart: '2026-12-01', observationEnd: '2026-12-14' });
+    await db.addMeal({ ...meal('m1', '2026-12-01'), recipeId: 'porridge', mood: 'Tension', context: 'avant la réunion', eatenAt: '2026-12-01T07:30:00.000Z' });
+    const b = await db.exportAll();
+    expect(b.observationStart).toBe('2026-12-01');
+    expect(b.observationEnd).toBe('2026-12-14');
+    const db2 = await openAppDb('obs2-' + Math.random());
+    await db2.importAll(b);
+    expect(await db2.getSettings()).toMatchObject({ observationStart: '2026-12-01', observationEnd: '2026-12-14' });
+    expect((await db2.listMeals('2026-12-01', '2026-12-01'))[0]).toMatchObject({ recipeId: 'porridge', mood: 'Tension', context: 'avant la réunion' });
+  });
+  it('une ancienne sauvegarde sans période la laisse intacte', async () => {
+    const db = await openAppDb('obs3-' + Math.random());
+    await db.saveSettings({ observationStart: '2026-12-01', observationEnd: null });
+    const b = await db.exportAll();
+    delete (b as any).observationStart; delete (b as any).observationEnd;
+    await db.importAll(b);
+    expect((await db.getSettings()).observationStart).toBe('2026-12-01');
+  });
+  it('sauvegardes mal formées refusées', async () => {
+    const db = await openAppDb('obs4-' + Math.random());
+    const base = await db.exportAll();
+    const bad = (m: unknown) => expect(db.importAll({ ...base, meals: [m] } as any)).rejects.toThrow();
+    await bad({ ...meal('m1', '2026-12-01'), mood: 'x' });
+    await bad({ ...meal('m1', '2026-12-01'), context: 'a'.repeat(141) });
+    await bad({ ...meal('m1', '2026-12-01'), eatenAt: 'abc' });
+    await bad({ ...meal('m1', '2026-12-01'), recipeId: '<x>' });
+    await expect(db.importAll({ ...base, observationStart: '2026-13-40' } as any)).rejects.toThrow();
   });
 });
