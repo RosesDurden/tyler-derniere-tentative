@@ -153,3 +153,12 @@ progress::-moz-progress-bar { background: linear-gradient(90deg, var(--calm), va
 
 /* Scanner de code-barres */
 #scan-video { width: 100%; max-height: 40vh; border-radius: 16px; background: #000; object-fit: cover; margin-bottom: .5rem; }
+
+/* Une parole */
+.emblem { width: 140px; margin: 1rem auto .25rem; color: var(--accent); }
+.emblem[data-voice="tyler"] { color: var(--accent-2); }
+.emblem[data-voice="bateman"] { color: #cfd6ee; }
+.emblem[data-voice="doux"] { color: var(--calm); }
+.emblem-label { text-align: center; opacity: .7; margin: 0 0 1rem; letter-spacing: .08em; text-transform: uppercase; font-size: .8rem; }
+#quote { font-size: 1.35rem; line-height: 1.5; text-align: center; margin: 0 0 1.25rem; padding: 1.25rem; border-radius: 20px; background: rgba(255,255,255,.06); }
+.voice-choice[aria-pressed="true"] { outline: 2px solid var(--accent); }

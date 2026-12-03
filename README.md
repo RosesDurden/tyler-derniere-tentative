@@ -72,3 +72,6 @@ Lot 1 : vérifié par la personne (installation, clé, coach, repas, export). Lo
 - « Scanner un code-barres » (écran Repas) : caméra (Safari iPhone : via une bibliothèque de lecture chargée seulement à ce moment-là) ou numéro tapé ; Open Food Facts donne les kcal pour 100 g, tu indiques la quantité, la proposition passe par « Garder / Corriger » comme d'habitude. Produit introuvable : on décrit avec des mots.
 - XP : noter un repas rapporte +10, avec ou sans chiffres, 3 fois par jour au plus ; jamais affiché sur l'écran Repas (visible seulement sur Muscu).
 - À tester sur iPhone : autorisation de la caméra dans l'app installée, lecture d'un vrai code.
+
+## Une parole (`#/parole`)
+Une phrase du jour dans la voix choisie (Doux, Batman, Tyler Durden, Patrick Bateman), avec un emblème dessiné dans l'appli (nuage de lune, silhouette, savon, carte de visite). Phrases originales écrites pour l'appli, jamais des extraits de film ; **aucune photo ni image d'acteur ou de film** (droits d'image, et pas de corps idéal à comparer). Rien sur le corps, la nourriture ou la performance, vérifié par test.
