@@ -205,6 +205,7 @@ describe('MealsComponent', () => {
       expect(root.querySelector('.mood-choice[data-mood="Tension"]')!.getAttribute('aria-pressed')).toBe('true');
       type(root.querySelector<HTMLInputElement>('#meal-context')!, 'après la réunion'); await flush();
       type(root.querySelector<HTMLInputElement>('#meal-time')!, '20:30'); await flush();
+      await click('#estimate');
       await click('#no-numbers');
       const m = (await deps.db.listMeals('2026-12-01', '2026-12-01'))[0];
       expect(m).toMatchObject({ text: 'pâtes', mood: 'Tension', context: 'après la réunion' });
@@ -222,6 +223,7 @@ describe('MealsComponent', () => {
       const root = fixture.nativeElement as HTMLElement;
       type(root.querySelector<HTMLTextAreaElement>('#meal-text')!, 'pâtes'); await flush();
       type(root.querySelector<HTMLInputElement>('#meal-time')!, '23:59'); await flush();
+      root.querySelector<HTMLElement>('#estimate')!.click(); await flush();
       root.querySelector<HTMLElement>('#no-numbers')!.click(); await flush();
       expect(root.querySelector('#time-hint')!.textContent).toMatch(/heure/);
       expect(await deps.db.listMeals('2026-12-01', '2026-12-01')).toEqual([]);

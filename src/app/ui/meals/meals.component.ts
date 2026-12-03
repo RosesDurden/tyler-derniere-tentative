@@ -5,7 +5,8 @@ import { awardForMeal } from '../../core/xp/xp';
 import { isBarcode, kcalForGrams, lookupBarcode, Product } from '../../core/meals/barcode';
 import { startScan } from '../../core/meals/scanner';
 import { dayKey } from '../../core/dates';
-import { Meal } from '../../core/types';
+import { Meal, MOODS, Mood } from '../../core/types';
+import { observationState } from '../../core/observation/period';
 
 const FAIL_HINTS: Record<string, string> = {
   'no-key': "La clé d'accès manque : tu peux l'ajouter dans Réglages.",
@@ -28,6 +29,19 @@ type Stage = 'idle' | 'proposal' | 'failed' | 'manual' | 'scan' | 'product';
 
       <textarea #box id="meal-text" aria-label="Ce que tu as mangé" rows="3" placeholder="Ce que tu as mangé, comme tu veux"
                 [value]="text()" (input)="onText($any($event.target).value)"></textarea>
+      @if (observing()) {
+        <section id="obs-extras" class="obs-extras">
+          <div class="chips" role="group" aria-label="Comment tu te sens (facultatif)">
+            @for (m of moods; track m) {
+              <button type="button" class="mood-choice" [attr.data-mood]="m" [attr.aria-pressed]="mood() === m" (click)="mood.set(mood() === m ? null : m)">{{ m }}</button>
+            }
+          </div>
+          <input id="meal-context" aria-label="Un mot de contexte (facultatif)" type="text" maxlength="140" placeholder="Un mot de contexte, si tu veux"
+                 [value]="context()" (input)="context.set($any($event.target).value)" />
+          <input id="meal-time" aria-label="Heure du repas (facultatif)" type="time" [value]="time()" (input)="time.set($any($event.target).value)" />
+          @if (timeHint()) { <p id="time-hint" role="status" class="note">Cette heure n'est pas possible (dans le futur ou trop ancienne).</p> }
+        </section>
+      }
       @if (stage() === 'idle') {
         <button id="estimate" type="button" (click)="runEstimate()">Estimer</button>
         <button id="scan-open" type="button" (click)="openScan()">Scanner un code-barres</button>
@@ -92,6 +106,17 @@ type Stage = 'idle' | 'proposal' | 'failed' | 'manual' | 'scan' | 'product';
             }
           </button>
           @if (open() === m.id) {
+            @if (observing()) {
+              <div class="meal-edit">
+                <div class="chips" role="group" aria-label="Humeur de ce repas">
+                  @for (x of moods; track x) {
+                    <button type="button" class="edit-mood" [attr.data-mood]="x" [attr.aria-pressed]="editMood() === x" (click)="editMood.set(editMood() === x ? null : x)">{{ x }}</button>
+                  }
+                </div>
+                <input id="edit-context" aria-label="Contexte de ce repas" type="text" maxlength="140" [value]="editContext()" (input)="editContext.set($any($event.target).value)" />
+                <button id="save-edit" type="button" (click)="saveEdit(m)">Enregistrer</button>
+              </div>
+            }
             <button type="button" class="delete-meal" (click)="remove(m.id)">Supprimer</button>
           }
         }
@@ -119,7 +144,29 @@ export class MealsComponent implements OnInit, OnDestroy {
   private stopScan: (() => void) | null = null;
   private videoRef = viewChild<ElementRef<HTMLVideoElement>>('video');
 
-  async ngOnInit() { await this.refresh(); }
+  moods = MOODS;
+  observing = signal(false);
+  mood = signal<Mood | null>(null);
+  context = signal('');
+  time = signal('');
+  timeHint = signal(false);
+  editMood = signal<Mood | null>(null);
+  editContext = signal('');
+
+  async ngOnInit() {
+    this.observing.set(observationState(await this.deps.db.getSettings(), this.deps.now()).state === 'active');
+    await this.refresh();
+  }
+
+  /** « HH:MM » → date. Après minuit mais avant 4 h, une heure du soir veut dire la veille. */
+  private parseTime(hhmm: string): Date | undefined {
+    if (!hhmm) return undefined;
+    const [h, m] = hhmm.split(':').map(Number);
+    const now = this.deps.now();
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m);
+    if (d.getTime() > now.getTime() && now.getHours() < 4) d.setDate(d.getDate() - 1);
+    return d;
+  }
   ngOnDestroy() { this.endCamera(); }
 
   private endCamera() { this.stopScan?.(); this.stopScan = null; }
@@ -182,7 +229,21 @@ export class MealsComponent implements OnInit, OnDestroy {
     return m.kcalMin == null ? 'Noté sans chiffres' : m.kcalMin === m.kcalMax ? `environ ${m.kcalMin} kcal` : `environ ${m.kcalMin} – ${m.kcalMax} kcal`;
   }
 
-  toggle(id: string) { this.open.update(o => (o === id ? null : id)); }
+  toggle(id: string) {
+    this.open.update(o => (o === id ? null : id));
+    const m = this.meals().find(x => x.id === id);
+    this.editMood.set(m?.mood ?? null);
+    this.editContext.set(m?.context ?? '');
+  }
+
+  async saveEdit(m: Meal) {
+    const next: Meal = { ...m };
+    if (this.editMood()) next.mood = this.editMood()!; else delete next.mood;
+    const c = this.editContext().trim().slice(0, 140);
+    if (c) next.context = c; else delete next.context;
+    await this.deps.db.updateMeal(next);
+    await this.refresh();
+  }
 
   async remove(id: string) {
     await this.deps.db.deleteMeal(id);
@@ -191,12 +252,14 @@ export class MealsComponent implements OnInit, OnDestroy {
   }
 
   private reset(box: HTMLTextAreaElement) {
+    this.mood.set(null); this.context.set(''); this.time.set(''); this.timeHint.set(false);
     this.text.set(''); box.value = ''; this.manual.set(''); this.manualError.set(false);
     this.proposal.set(null); this.stage.set('idle');
   }
 
   private async store(box: HTMLTextAreaElement, kcal: MealEstimate | null) {
-    await saveMeal(this.deps, this.text(), kcal);
+    const extras = this.observing() ? { mood: this.mood() ?? undefined, context: this.context(), eatenAt: this.parseTime(this.time()) } : {};
+    try { await saveMeal(this.deps, this.text(), kcal, extras); } catch { this.timeHint.set(true); return; }
     await awardForMeal(this.deps); // en silence : aucun chiffre sur cet écran
     this.reset(box);
     await this.refresh();
