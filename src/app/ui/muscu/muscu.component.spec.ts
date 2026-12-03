@@ -170,3 +170,40 @@ describe('MuscuComponent', () => {
     for (const id of ['#set-exercise', '#set-reps', '#set-weight']) expect(root.querySelector(id)!.getAttribute('aria-label')).toBeTruthy();
   });
 });
+
+describe('MuscuComponent repos et idée', () => {
+  it('après une série, le minuteur de repos démarre (90 s) et peut être passé', async () => {
+    const { root, click, fill } = await setup();
+    expect(root.querySelector('#rest-timer')).toBeNull();
+    await fill('Squat', '8', '40');
+    await click('#add-set');
+    expect(root.querySelector('#rest-timer')!.textContent).toContain('1:3');
+    await click('#rest-skip');
+    expect(root.querySelector('#rest-timer')).toBeNull();
+  });
+
+  it('on peut choisir la durée du repos', async () => {
+    const { root, click, fill } = await setup();
+    await fill('Squat', '8', '40');
+    await click('#add-set');
+    const choices = root.querySelectorAll<HTMLElement>('.rest-choice');
+    expect(choices.length).toBe(4);
+    choices[3].click();
+    await new Promise(r => setTimeout(r, 40));
+    expect(root.querySelector('#rest-timer')!.textContent).toMatch(/Repos : (3:00|2:59)/);
+  });
+
+  it("l'idée du jour n'apparaît que sur demande, avec une porte de sortie", async () => {
+    const { root, click, fill } = await setup([past('p1', '2026-11-30', 'Squat', 8, 40)]);
+    await fill('Squat', '', '');
+    expect(root.querySelector('#idea-text')).toBeNull();
+    await click('#idea');
+    expect(root.querySelector('#idea-text')!.textContent).toMatch(/c'est très bien aussi/);
+  });
+
+  it("pas de bouton d'idée sans historique", async () => {
+    const { root, fill } = await setup();
+    await fill('Squat', '', '');
+    expect(root.querySelector('#idea')).toBeNull();
+  });
+});

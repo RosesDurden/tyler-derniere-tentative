@@ -1,8 +1,11 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import { DEPS } from '../../core/deps';
 import { dayKey } from '../../core/dates';
 import { WorkoutSet } from '../../core/types';
 import { awardForSet, levelFor, totalXp } from '../../core/xp/xp';
+import { REST_CHOICES, formatClock, remainingSeconds } from '../../core/workout/rest';
+import { suggestNext } from '../../core/workout/library';
 import { exerciseNames, formatSet, groupByExercise, lastTime, parseSetInput, pastSessions, saveSet } from '../../core/workout/sets';
 
 export function dayLabel(key: string): string {
@@ -17,6 +20,7 @@ export function dayLabel(key: string): string {
     <main class="screen muscu">
       <a href="#/">← Accueil</a>
       <h1>Muscu</h1>
+      <nav class="chips"><a href="#/programme">Programme</a> <a href="#/exercices">Exercices</a></nav>
       @if (showXp()) {
         <section id="xp">
           <p>Niveau {{ level().level }} · {{ level().name }} · {{ xp() }} XP</p>
@@ -32,6 +36,8 @@ export function dayLabel(key: string): string {
       </datalist>
       @if (previous(); as prev) {
         <p id="last-time" class="note">La dernière fois : {{ describe(prev) }}</p>
+        <button id="idea" type="button" (click)="showIdea.set(true)">Une idée pour aujourd'hui</button>
+        @if (showIdea() && idea()) { <p id="idea-text" class="note">{{ idea() }}</p> }
       }
       <input id="set-reps" aria-label="Répétitions" type="text" inputmode="numeric" placeholder="Répétitions"
              [value]="reps()" (input)="reps.set($any($event.target).value)" />
@@ -39,6 +45,16 @@ export function dayLabel(key: string): string {
              [value]="weight()" (input)="weight.set($any($event.target).value)" />
       <button id="add-set" type="button" (click)="add()">Ajouter la série</button>
       @if (hint()) { <p id="set-hint" role="status" class="note">Il me faut un exercice et un nombre de répétitions (la charge est facultative).</p> }
+
+      @if (restEnd() !== null) {
+        <section id="rest-timer" role="timer" aria-label="Repos">
+          @if (left() > 0) { <p>Repos : {{ clock() }}</p> } @else { <p role="status">C'est reparti quand tu veux.</p> }
+          @for (c of choices; track c) {
+            <button type="button" class="rest-choice" [attr.aria-pressed]="restLen() === c" (click)="startRest(c)">{{ clockOf(c) }}</button>
+          }
+          <button id="rest-skip" type="button" (click)="stopRest()">Passer</button>
+        </section>
+      }
 
       <section id="today-sets">
         <h2>Aujourd'hui</h2>
@@ -72,7 +88,7 @@ export function dayLabel(key: string): string {
     </main>
   `,
 })
-export class MuscuComponent implements OnInit {
+export class MuscuComponent implements OnInit, OnDestroy {
   private deps = inject(DEPS);
   exercise = signal('');
   reps = signal('');
@@ -89,9 +105,42 @@ export class MuscuComponent implements OnInit {
   names = computed(() => exerciseNames(this.all()));
   today = computed(() => groupByExercise(this.all().filter(s => s.dayKey === this.todayKey()).sort((a, b) => a.createdAt.localeCompare(b.createdAt))));
   sessions = computed(() => pastSessions(this.all(), this.todayKey()));
+  showIdea = signal(false);
+  choices = REST_CHOICES;
+  restLen = signal<number>(90);
+  restEnd = signal<number | null>(null);
+  left = signal(0);
+  clock = computed(() => formatClock(this.left()));
+  clockOf = formatClock;
+  private timer: ReturnType<typeof setInterval> | null = null;
+  private route = inject(ActivatedRoute, { optional: true });
+  idea = computed(() => {
+    const prev = this.previous();
+    return prev ? suggestNext(prev) : null;
+  });
   previous = computed(() => (this.exercise().trim() ? lastTime(this.all(), this.exercise(), this.todayKey()) : null));
 
+  ngOnDestroy() { this.clearTimer(); }
+  private clearTimer() { if (this.timer) { clearInterval(this.timer); this.timer = null; } }
+  startRest(len: number = this.restLen()) {
+    this.restLen.set(len);
+    this.restEnd.set(Date.now() + len * 1000);
+    this.tick();
+    this.clearTimer();
+    this.timer = setInterval(() => this.tick(), 500);
+  }
+  stopRest() { this.clearTimer(); this.restEnd.set(null); }
+  tick() {
+    const end = this.restEnd();
+    if (end === null) return;
+    const l = remainingSeconds(end, Date.now());
+    this.left.set(l);
+    if (l === 0) { this.clearTimer(); try { navigator.vibrate?.(200); } catch { /* sans vibration */ } }
+  }
+
   async ngOnInit() {
+    const exo = this.route?.snapshot.queryParamMap.get('exo');
+    if (exo) this.exercise.set(exo.slice(0, 60));
     this.showXp.set((await this.deps.db.getSettings()).showXp);
     await this.refresh();
   }
@@ -117,6 +166,7 @@ export class MuscuComponent implements OnInit {
       await saveSet(this.deps, p);
       this.gain.set(await awardForSet(this.deps));
       this.reps.set('');
+      this.startRest();
       await this.refresh();
     } finally { this.busy = false; }
   }

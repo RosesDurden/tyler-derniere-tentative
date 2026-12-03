@@ -63,3 +63,7 @@ La base de données est en version 2 : au premier lancement après mise à jour,
 ## Vérifié sur iPhone
 
 Lot 1 : vérifié par la personne (installation, clé, coach, repas, export). Lots 2 et 3 : _pas encore fait_ (points 9 à 12).
+
+## Muscu : programme, exercices, repos
+- `#/programme` : deux séances à alterner, sans jour imposé ; `#/exercices` : fiches de technique (gestes, erreur fréquente) ; minuteur de repos (60 s à 3 min) après chaque série ; « Une idée pour aujourd'hui » seulement sur demande, toujours avec la possibilité de refaire pareil.
+- Rien sur l'apparence, le poids ou l'alimentation ; pour l'alimentation et la douleur, renvoi vers un professionnel.
