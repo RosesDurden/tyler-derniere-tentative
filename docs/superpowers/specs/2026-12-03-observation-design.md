@@ -31,7 +31,7 @@ Histoire racontée par la personne (à respecter, pas à exploiter) : une longue
 4. **Français neutre** : les humeurs sont des noms, pas des adjectifs accordés.
 5. **Total estimé** (décidé avec la personne) : somme des fourchettes déjà notées (« environ X à Y kcal »), **jours passés seulement** (jusqu'à hier), en indiquant combien de repas sont notés sans chiffres et donc non comptés, avec la mention « estimation ». Présent dans le bilan, et dans une liste « jours passés » ; **jamais** pour aujourd'hui, jamais comparé à un objectif.
 6. **Contenu du bilan (descriptif, sur demande) :**
-   - horaires des repas jour par jour (une ligne par jour) et **plus longs intervalles sans manger** ;
+   - horaires des repas jour par jour (une ligne par jour) et, **sur demande expresse de la personne**, **les intervalles entre chaque repas consécutif d'une même journée** (du premier au dernier repas noté ; ni la nuit, ni les jours sans repas noté, ni les jours à un seul repas) ; présentés comme une information, sans classement, sans « plus long », sans commentaire ;
    - repas notés avec humeur / contexte ;
    - **ce qui précède les soirées difficiles** : les jours où le coach a été ouvert le soir, afficher à côté les repas, intervalles et humeurs de la journée, **sans lien de cause affirmé** ;
    - **entraînements** : jours et exercices notés (descriptif, **sans** série, record ni comparaison) ;
@@ -41,6 +41,15 @@ Histoire racontée par la personne (à respecter, pas à exploiter) : une longue
 8. **Garde-fous de texte :** le bilan est du texte local déterministe (pas d'IA) ; test automatique qui interdit « trop », « pas assez », « mauvais », « objectif », « poids », « régime », « supprimer », « sauter », « sans féculents », « compenser », et tout chiffre présenté comme un manque ou un excès.
 9. **Détresse :** si la détection de crise du coach se déclenche, aucune donnée d'observation n'est envoyée au coach (même règle que les victoires).
 10. **Accès :** tuile « Observation » sur l'accueil (le bouton « Ça ne va pas ce soir » reste en premier).
+
+## Précisions (réponses à la relecture ; les points marqués « mon choix » sont à vérifier)
+- **Repas issus d'une recette** *(mon choix)* : `Meal` gagne un champ facultatif `recipeId` (sauvegarde incluse) ; les repères protéines d'un tel repas viennent du contenu de la recette ; texte libre : mots-clés approximatifs, étiquetés comme tels, repas non reconnus comptés à part.
+- **Soirées difficiles** *(mon choix)* : détectées uniquement par un message écrit au coach, pas par l'ouverture de l'écran (l'appli ne suit pas les passages). Le soir : de 18 h à 4 h (même limite de journée).
+- **Fenêtre d'observation** *(mon choix)* : début et fin enregistrés (`observationStart`, `observationEnd`) ; arrêter ou finir (jour 14 passé) fixe la fin ; le bilan reste disponible et exportable ensuite ; relancer ouvre une nouvelle période ; seuls les repas et séances de la période comptent.
+- **Heure corrigée** *(mon choix)* : `dayKey` est recalculé avec la règle de 4 h ; correction possible jusqu'à 48 h en arrière, jamais dans le futur.
+- **Humeur, contexte, heure** *(mon choix)* : proposés quand un repas est noté pendant l'observation, modifiables ensuite depuis le détail du repas ; les repas ajoutés depuis une recette n'ont que l'heure.
+- **Filtre de mots** *(mon choix)* : le test couvre les phrases écrites par l'appli ; le texte de la personne (repas, contexte, exercices) est cité tel quel dans une partie distincte, sans analyse.
+- **Entraînements** *(mon choix)* : jours et noms d'exercices notés dans l'appli, sans répétitions ni charges ; le bilan précise que Liftoff et les autres activités n'y figurent pas, pour qu'un jour vide ne se lise pas comme une absence.
 
 ## Contraintes
 - Serverless, tout en IndexedDB sur le téléphone ; CSP inchangée.
