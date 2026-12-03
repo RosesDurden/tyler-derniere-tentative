@@ -1,0 +1,166 @@
+import { Component, OnInit, inject, signal } from '@angular/core';
+import { DEPS } from '../../core/deps';
+import { AiError, AiErrorKind, MODEL_LIGHT } from '../../core/ai/client';
+import { requestPersistence } from '../../core/persistence';
+import { Backup, VoiceId } from '../../core/types';
+import { dayKey } from '../../core/dates';
+
+const MESSAGES: Record<AiErrorKind, string> = {
+  'no-key': 'Aucune clé enregistrée.',
+  auth: 'La clé est refusée.',
+  network: 'Pas de connexion internet.',
+  rate: 'Trop de demandes, réessaie dans un moment.',
+  server: 'Le service est en panne, réessaie plus tard.',
+  'bad-response': 'Réponse inattendue du service.',
+};
+export function describeAiError(kind: AiErrorKind): string { return MESSAGES[kind]; }
+export function backupFilename(now: Date): string { return `compagnon-${dayKey(now, 0)}.json`; }
+
+const VOICE_OPTIONS: { id: VoiceId; label: string }[] = [
+  { id: 'doux', label: 'Doux' }, { id: 'batman', label: 'Batman' },
+  { id: 'tyler', label: 'Tyler Durden' }, { id: 'bateman', label: 'Patrick Bateman' },
+];
+
+@Component({
+  selector: 'app-settings',
+  template: `
+    <main class="screen settings">
+      <a href="#/">← Retour</a>
+      <h1>Réglages</h1>
+
+      <section>
+        <h2>Clé d'accès</h2>
+        <input #keyBox id="api-key" aria-label="Clé d'accès" type="password" autocomplete="off" placeholder="Colle ta clé ici"
+               [value]="keyInput()" (input)="keyInput.set($any($event.target).value)" />
+        <button id="save-key" type="button" (click)="saveKey(keyBox)">Enregistrer</button>
+        @if (maskedKey()) { <p>Clé enregistrée (…{{ maskedKey() }})</p> }
+        <button id="test-connection" type="button" (click)="testConnection()">Tester la connexion</button>
+        @if (testResult()) { <p id="test-result">{{ testResult() }}</p> }
+      </section>
+
+      <section>
+        <h2>Voix du coach</h2>
+        <select id="voice" aria-label="Voix du coach" [value]="voice()" (change)="setVoice($any($event.target).value)">
+          @for (v of voices; track v.id) {
+            <option [value]="v.id" [selected]="v.id === voice()">{{ v.label }}</option>
+          }
+        </select>
+      </section>
+
+      <section>
+        <h2>XP</h2>
+        <label><input id="show-xp" type="checkbox" aria-label="Afficher l'XP sur l'écran Muscu" [checked]="showXp()" (change)="setShowXp($any($event.target).checked)" /> Afficher l'XP sur l'écran Muscu</label>
+        <p class="note">L'XP ne baisse jamais. Tu peux la masquer quand tu veux : elle continue de s'accumuler en silence.</p>
+      </section>
+
+      <section>
+        <h2>Rappel du soir</h2>
+        <input id="reminder-time" aria-label="Heure du rappel" type="time" [value]="reminderTime()" (change)="setReminder($any($event.target).value)" />
+        <a href="#/rappel">Créer le rappel (guide pas à pas)</a>
+      </section>
+
+      <section>
+        <h2>Ce dont le coach se souvient</h2>
+        @if (memory()) { <p id="memory-text">{{ memory() }}</p> } @else { <p>Rien pour l'instant.</p> }
+        <button id="clear-memory" type="button" (click)="clearMemory()">Effacer</button>
+      </section>
+
+      <section>
+        <h2>Tes données</h2>
+        <p id="storage-status">{{ storageProtected() === null ? '' : storageProtected() ? 'Stockage protégé' : 'Stockage non protégé : pense à exporter' }}</p>
+        <button id="export" type="button" (click)="exportData()">Exporter une sauvegarde</button>
+        <label>Importer une sauvegarde
+          <input id="import" type="file" accept="application/json" (change)="importData($any($event.target))" />
+        </label>
+        @if (backupMessage()) { <p>{{ backupMessage() }}</p> }
+      </section>
+    </main>
+  `,
+})
+export class SettingsComponent implements OnInit {
+  private deps = inject(DEPS);
+  voices = VOICE_OPTIONS;
+  keyInput = signal('');
+  maskedKey = signal<string | null>(null);
+  testResult = signal('');
+  voice = signal<VoiceId>('batman');
+  storageProtected = signal<boolean | null>(null);
+  backupMessage = signal('');
+  memory = signal<string | null>(null);
+  reminderTime = signal('');
+  showXp = signal(true);
+
+  async ngOnInit() {
+    const s = await this.deps.db.getSettings();
+    this.voice.set(s.voice);
+    this.showXp.set(s.showXp);
+    this.reminderTime.set(s.reminderTime ?? '');
+    this.memory.set((await this.deps.db.getMemory())?.summary ?? null);
+    this.maskedKey.set(s.apiKey ? s.apiKey.slice(-4) : null);
+    this.storageProtected.set(await requestPersistence());
+  }
+
+  async saveKey(box: HTMLInputElement) {
+    const key = this.keyInput().trim();
+    if (!key) return;
+    await this.deps.db.saveSettings({ apiKey: key });
+    this.keyInput.set('');
+    box.value = '';
+    this.maskedKey.set(key.slice(-4));
+  }
+
+  async testConnection() {
+    this.testResult.set('…');
+    try {
+      await this.deps.ask({ model: MODEL_LIGHT, system: 'Réponds par un mot.', messages: [{ role: 'user', content: 'Bonjour' }], maxTokens: 10 });
+      this.testResult.set('Ça fonctionne');
+    } catch (e) {
+      this.testResult.set(describeAiError(e instanceof AiError ? e.kind : 'bad-response'));
+    }
+  }
+
+  async clearMemory() {
+    await this.deps.db.saveMemory('', this.deps.now());
+    this.memory.set(null);
+  }
+
+  async setReminder(v: string) {
+    this.reminderTime.set(v);
+    await this.deps.db.saveSettings({ reminderTime: v || null });
+  }
+
+  async setShowXp(v: boolean) {
+    this.showXp.set(v);
+    await this.deps.db.saveSettings({ showXp: v });
+  }
+
+  async setVoice(v: VoiceId) {
+    this.voice.set(v);
+    await this.deps.db.saveSettings({ voice: v });
+  }
+
+  async exportData() {
+    const backup = await this.deps.db.exportAll();
+    const url = URL.createObjectURL(new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = backupFilename(this.deps.now());
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    this.backupMessage.set('Sauvegarde créée.');
+  }
+
+  async importData(input: HTMLInputElement) {
+    const file = input.files?.[0];
+    if (!file) return;
+    if (!confirm('Remplacer toutes tes données par cette sauvegarde ?')) { input.value = ''; return; }
+    try {
+      const backup = JSON.parse(await file.text()) as Backup;
+      await this.deps.db.importAll(backup);
+      this.voice.set((await this.deps.db.getSettings()).voice);
+      this.backupMessage.set('Sauvegarde importée.');
+    } catch {
+      this.backupMessage.set("Ce fichier n'est pas une sauvegarde valide.");
+    }
+  }
+}

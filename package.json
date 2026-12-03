@@ -1,37 +1,38 @@
 {
-  "name": "compagnon-du-soir",
-  "version": "0.1.0",
-  "description": "Compagnon du soir",
-  "directories": {
-    "doc": "docs",
-    "test": "tests"
-  },
+  "name": "compagnon",
+  "version": "0.0.0",
   "scripts": {
-    "test": "vitest run",
-    "dev": "vite",
-    "build": "tsc --noEmit && vite build",
-    "preview": "vite preview",
-    "check:dist": "node scripts/check-dist.mjs"
+    "ng": "ng",
+    "start": "ng serve",
+    "build": "ng build",
+    "watch": "ng build --watch --configuration development",
+    "test": "ng test --watch=false",
+    "check:dist": "node scripts/check-dist.mjs",
+    "build:subpath": "ng build --base-href /tyler-derniere-tentative/"
   },
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/RosesDurden/tyler-derniere-tentative.git"
-  },
-  "bugs": {
-    "url": "https://github.com/RosesDurden/tyler-derniere-tentative/issues"
-  },
-  "homepage": "https://github.com/RosesDurden/tyler-derniere-tentative#readme",
-  "private": "true",
-  "type": "module",
+  "private": true,
+  "packageManager": "npm@10.9.3",
   "dependencies": {
-    "idb": "^8.0.4"
+    "@angular/common": "^21.2.0",
+    "@angular/compiler": "^21.2.0",
+    "@angular/core": "^21.2.0",
+    "@angular/forms": "^21.2.0",
+    "@angular/platform-browser": "^21.2.0",
+    "@angular/router": "^21.2.0",
+    "@angular/service-worker": "^21.2.0",
+    "idb": "^8.0.4",
+    "rxjs": "~7.8.0",
+    "tslib": "^2.3.0"
   },
   "devDependencies": {
+    "@angular/build": "^21.2.31",
+    "@angular/cli": "^21.2.31",
+    "@angular/compiler-cli": "^21.2.0",
+    "@types/node": "^22.20.7",
     "fake-indexeddb": "^6.2.8",
-    "jsdom": "^29.1.1",
-    "typescript": "^7.0.2",
-    "vite": "^8.4.0",
-    "vite-plugin-pwa": "^2.0.0",
-    "vitest": "^5.1.2"
+    "jsdom": "^28.0.0",
+    "prettier": "^3.8.1",
+    "typescript": "~5.9.2",
+    "vitest": "^4.0.8"
   }
 }

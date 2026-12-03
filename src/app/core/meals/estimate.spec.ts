@@ -1,0 +1,67 @@
+import { makeTestDeps } from '../../testing/helpers';
+import { parseEstimate, estimateMeal, saveMeal, parseManualKcal } from './estimate';
+import { AiError } from '../ai/client';
+
+describe('parseEstimate', () => {
+  it('lit une estimation valide, avec ou sans bloc de code', () => {
+    expect(parseEstimate('{"kcalMin":450,"kcalMax":600}')).toEqual({ kcalMin: 450, kcalMax: 600 });
+    expect(parseEstimate('```json\n{"kcalMin":450,"kcalMax":600}\n```')).toEqual({ kcalMin: 450, kcalMax: 600 });
+    expect(parseEstimate('{"kcalMin":500,"kcalMax":500}')).toEqual({ kcalMin: 500, kcalMax: 500 });
+  });
+  it('rejette tout le reste', () => {
+    for (const bad of ['', 'je ne sais pas', '{"kcalMin":-5,"kcalMax":100}', '{"kcalMin":600,"kcalMax":450}',
+      '{"kcalMin":0,"kcalMax":0}', '{"kcalMin":100,"kcalMax":50000}', '{"kcalMin":"abc","kcalMax":1}',
+      '{"kcalMin":1.5,"kcalMax":2}', '{"kcalMin":100}', '[1,2]', '{"kcalMin":null,"kcalMax":null}'])
+      expect(parseEstimate(bad)).toBeNull();
+  });
+});
+
+describe('parseManualKcal', () => {
+  it('accepte un entier entre 1 et 20000', () => {
+    expect(parseManualKcal('650')).toBe(650);
+    expect(parseManualKcal(' 20000 ')).toBe(20000);
+    for (const bad of ['', '0', '-3', '20001', 'abc', '12.5']) expect(parseManualKcal(bad)).toBeNull();
+  });
+});
+
+describe('estimateMeal', () => {
+  it("texte vide : invalid, aucun appel à l'IA", async () => {
+    const deps = await makeTestDeps();
+    expect(await estimateMeal(deps, '   ')).toEqual({ ok: false, reason: 'invalid' });
+    expect(deps.ask).not.toHaveBeenCalled();
+  });
+  it('demande à MODEL_LIGHT et renvoie la fourchette', async () => {
+    const deps = await makeTestDeps();
+    deps.ask.mockResolvedValue('{"kcalMin":300,"kcalMax":400}');
+    expect(await estimateMeal(deps, '2 œufs, du pain')).toEqual({ ok: true, estimate: { kcalMin: 300, kcalMax: 400 } });
+    const req = deps.ask.mock.calls[0][0];
+    expect(req.model).toBe('claude-haiku-5-5');
+    expect(req.messages).toEqual([{ role: 'user', content: '2 œufs, du pain' }]);
+  });
+  it('réponse absurde donne invalid et rien n\'est enregistré', async () => {
+    const deps = await makeTestDeps();
+    deps.ask.mockResolvedValue('{"kcalMin":100,"kcalMax":50000}');
+    expect(await estimateMeal(deps, 'pâtes')).toEqual({ ok: false, reason: 'invalid' });
+    expect(await deps.db.listMeals('2000-01-01', '2100-01-01')).toEqual([]);
+  });
+  it('AiError donne { ok:false, reason:<kind> }', async () => {
+    const deps = await makeTestDeps();
+    deps.ask.mockRejectedValue(new AiError('network'));
+    expect(await estimateMeal(deps, 'pâtes')).toEqual({ ok: false, reason: 'network' });
+  });
+});
+
+describe('saveMeal', () => {
+  it('un repas à 01 h est rangé sous la veille', async () => {
+    const deps = await makeTestDeps(undefined, new Date(2026, 11, 2, 1, 0));
+    const meal = await saveMeal(deps, 'pâtes', { kcalMin: 600, kcalMax: 800 });
+    expect(meal.dayKey).toBe('2026-12-01');
+    expect(await deps.db.listMeals('2026-12-01', '2026-12-01')).toEqual([meal]);
+  });
+  it('on peut noter sans chiffres : kcalMin et kcalMax valent null', async () => {
+    const deps = await makeTestDeps();
+    const meal = await saveMeal(deps, 'une pomme', null);
+    expect(meal.kcalMin).toBeNull();
+    expect(meal.kcalMax).toBeNull();
+  });
+});

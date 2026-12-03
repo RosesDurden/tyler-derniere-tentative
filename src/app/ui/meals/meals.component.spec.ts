@@ -1,0 +1,138 @@
+import { TestBed } from '@angular/core/testing';
+import { MealsComponent } from './meals.component';
+import { DEPS } from '../../core/deps';
+import { AiError } from '../../core/ai/client';
+import { makeTestDeps, type } from '../../testing/helpers';
+
+async function setup(answer: () => Promise<string>) {
+  const deps = await makeTestDeps(answer);
+  TestBed.configureTestingModule({ imports: [MealsComponent], providers: [{ provide: DEPS, useValue: deps }] });
+  const fixture = TestBed.createComponent(MealsComponent);
+  const flush = async () => { await fixture.whenStable(); await new Promise(r => setTimeout(r, 40)); await fixture.whenStable(); };
+  await flush();
+  const root = fixture.nativeElement as HTMLElement;
+  const click = async (sel: string) => { root.querySelector<HTMLElement>(sel)!.click(); await flush(); };
+  return { deps, root, flush, click };
+}
+
+describe('MealsComponent', () => {
+  it("pendant l'estimation, un signe discret montre que ça travaille", async () => {
+    const { root, flush } = await setup(() => new Promise<string>(() => {}));
+    type(root.querySelector<HTMLTextAreaElement>('#meal-text')!, 'pâtes');
+    root.querySelector<HTMLElement>('#estimate')!.click();
+    await flush();
+    expect(root.querySelector('#estimating')!.getAttribute('role')).toBe('status');
+  });
+
+  it("modifier le texte après l'estimation efface la proposition : les chiffres suivent toujours le texte", async () => {
+    const { root, click } = await setup(async () => '{"kcalMin":300,"kcalMax":400}');
+    const box = root.querySelector<HTMLTextAreaElement>('#meal-text')!;
+    type(box, 'pâtes');
+    await click('#estimate');
+    expect(root.querySelector('#proposal')).not.toBeNull();
+    type(box, 'pâtes et un yaourt');
+    await new Promise(r => setTimeout(r, 40));
+    expect(root.querySelector('#proposal')).toBeNull();
+    expect(root.querySelector('#estimate')).not.toBeNull();
+  });
+
+  it('accessibilité : champ étiqueté', async () => {
+    const { root } = await setup(async () => 'x');
+    expect(root.querySelector('#meal-text')!.getAttribute('aria-label')).toBeTruthy();
+  });
+
+  it("propose une fourchette ; « Garder » enregistre ; la liste n'affiche que le texte, la fourchette au toucher", async () => {
+    const { deps, root, click } = await setup(async () => '{"kcalMin":300,"kcalMax":400}');
+    type(root.querySelector<HTMLTextAreaElement>('#meal-text')!, '2 œufs, du pain, un yaourt');
+    await click('#estimate');
+    expect(root.querySelector('#proposal')!.textContent).toContain('300');
+    await click('#keep');
+    expect((await deps.db.listMeals('2026-12-01', '2026-12-01')).length).toBe(1);
+    const list = root.querySelector('#meal-list')!;
+    expect(list.textContent).toContain('2 œufs, du pain, un yaourt');
+    expect(list.textContent).not.toMatch(/\d{3}/);
+    await click('.meal-item');
+    expect(root.querySelector('#meal-list')!.textContent).toContain('300');
+  });
+
+  it('« Supprimer » retire un repas de la liste et de la base, sans rien dire de plus', async () => {
+    const { deps, root, click } = await setup(async () => '{"kcalMin":300,"kcalMax":400}');
+    type(root.querySelector<HTMLTextAreaElement>('#meal-text')!, 'pâtes');
+    await click('#estimate');
+    await click('#keep');
+    expect(root.querySelector('.delete-meal')).toBeNull();
+    await click('.meal-item');
+    expect(root.querySelector('.delete-meal')!.textContent).toContain('Supprimer');
+    await click('.delete-meal');
+    expect(await deps.db.listMeals('2026-12-01', '2026-12-01')).toEqual([]);
+    expect(root.querySelector('.meal-item')).toBeNull();
+  });
+
+  it('« Corriger » permet de saisir un nombre', async () => {
+    const { deps, root, click } = await setup(async () => '{"kcalMin":300,"kcalMax":400}');
+    type(root.querySelector<HTMLTextAreaElement>('#meal-text')!, 'pâtes');
+    await click('#estimate');
+    await click('#correct');
+    type(root.querySelector<HTMLInputElement>('#manual-kcal')!, '650');
+    await click('#save-manual');
+    const meals = await deps.db.listMeals('2026-12-01', '2026-12-01');
+    expect([meals[0].kcalMin, meals[0].kcalMax]).toEqual([650, 650]);
+  });
+
+  it('« Noter sans chiffres » enregistre sans chiffres', async () => {
+    const { deps, root, click } = await setup(async () => '{"kcalMin":300,"kcalMax":400}');
+    type(root.querySelector<HTMLTextAreaElement>('#meal-text')!, 'pâtes');
+    await click('#estimate');
+    await click('#no-numbers');
+    const meals = await deps.db.listMeals('2026-12-01', '2026-12-01');
+    expect(meals[0].kcalMin).toBeNull();
+  });
+
+  it("échec d'estimation : propose saisir un nombre ou noter sans chiffres, sans jugement ni rien d'enregistré", async () => {
+    const { deps, root, click } = await setup(async () => { throw new AiError('network'); });
+    type(root.querySelector<HTMLTextAreaElement>('#meal-text')!, 'pâtes');
+    await click('#estimate');
+    expect(root.querySelector('#enter-number')).not.toBeNull();
+    expect(root.querySelector('#no-numbers')).not.toBeNull();
+    expect(root.textContent).not.toMatch(/raté|craqu|échec|faute|tu dois|mal/i);
+    expect(await deps.db.listMeals('2026-12-01', '2026-12-01')).toEqual([]);
+  });
+
+  it.each([
+    ['no-key', /Réglages/], ['auth', /Réglages/], ['network', /connexion/], ['rate', /sollicité/], ['server', /ne répond pas/], ['bad-response', /pas exploitable/],
+  ])("échec « %s » : une raison calme sous le message, sans reproche", async (kind, expected) => {
+    const { root, click } = await setup(async () => { throw new AiError(kind as any); });
+    type(root.querySelector<HTMLTextAreaElement>('#meal-text')!, 'Un cookie aux pépites de chocolat');
+    await click('#estimate');
+    const hint = root.querySelector('#fail-hint')!.textContent!;
+    expect(hint).toMatch(expected);
+    expect(hint).not.toMatch(/raté|craqu|échec|faute|tu dois|mal/i);
+  });
+
+  it("réponse illisible de l'IA : même repli, avec une raison calme", async () => {
+    const { root, click } = await setup(async () => 'Je ne sais pas.');
+    type(root.querySelector<HTMLTextAreaElement>('#meal-text')!, 'cookie');
+    await click('#estimate');
+    expect(root.querySelector('#fail-hint')!.textContent).toMatch(/pas exploitable/);
+  });
+
+  it('estimation absurde : même chose, aucun chiffre faux enregistré', async () => {
+    const { deps, root, click } = await setup(async () => '{"kcalMin":10,"kcalMax":50000}');
+    type(root.querySelector<HTMLTextAreaElement>('#meal-text')!, 'pâtes');
+    await click('#estimate');
+    expect(root.querySelector('#proposal')).toBeNull();
+    expect(root.querySelector('#no-numbers')).not.toBeNull();
+    expect(await deps.db.listMeals('2026-12-01', '2026-12-01')).toEqual([]);
+  });
+
+  it('un nombre manuel invalide est refusé sans rien enregistrer', async () => {
+    const { deps, root, click } = await setup(async () => 'n/a');
+    type(root.querySelector<HTMLTextAreaElement>('#meal-text')!, 'pâtes');
+    await click('#estimate');
+    await click('#enter-number');
+    type(root.querySelector<HTMLInputElement>('#manual-kcal')!, '99999');
+    await click('#save-manual');
+    expect(await deps.db.listMeals('2026-12-01', '2026-12-01')).toEqual([]);
+    expect(root.querySelector('#manual-kcal')).not.toBeNull();
+  });
+});

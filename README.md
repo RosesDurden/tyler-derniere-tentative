@@ -1,0 +1,65 @@
+# Compagnon du soir
+
+Application web installable (PWA) pour iPhone : un bouton « Ça ne va pas ce soir » qui ouvre un coach doux et qui se souvient, un journal de repas en langage naturel et une vue de la semaine. Tout est stocké sur le téléphone (IndexedDB). Pas de serveur à nous : seules les requêtes vers l'API d'IA partent du navigateur.
+
+Conception : [docs/superpowers/specs/2026-12-01-compagnon-du-soir-design.md](docs/superpowers/specs/2026-12-01-compagnon-du-soir-design.md) · Plan : [docs/superpowers/plans/2026-12-01-compagnon-du-soir-lot-1.md](docs/superpowers/plans/2026-12-01-compagnon-du-soir-lot-1.md)
+
+## Lancer en local
+
+```powershell
+npm install --legacy-peer-deps
+npm start
+```
+
+(`--legacy-peer-deps` : contourne un bogue de npm 10 avec les dépendances de Vitest.)
+Node 22.20 : Angular CLI 21 est utilisé.
+
+## Tests et build
+
+```powershell
+npm test
+npm run build
+npm run check:dist
+```
+
+`check:dist` vérifie que le build est installable (manifeste, icônes) et utilisable hors ligne (précache du service worker).
+
+## Contenu des lots
+
+1. **Lot 1 — Le soir** : socle PWA, clé d'accès, voix du coach, bouton d'aide, conversation, mémoire et retours, repas, semaine, guide du rappel.
+2. **Lot 2 — Musculation** : carnet de séries (exercice, répétitions, charge facultative), « la dernière fois », séances passées. Ni score, ni record, ni compteur.
+3. **Lot 3 — Confiance et bilan** : « Ce qui va bien » (journal), rappel d'une victoire passée sur l'écran du coach, bilan des 7 derniers jours **à la demande** (forces d'abord ; ni repas, ni calories, ni charges ; repli local si l'IA est indisponible ou si son texte juge).
+4. Lot 4 — Photos (peut-être jamais).
+
+Ajout demandé par la personne : **XP** sur l'écran Muscu (gestes seulement, ne baisse jamais, plafond quotidien, interrupteur dans Réglages) — voir la conception des lots 2 et 3.
+
+Conception des lots 2 et 3 : [docs/superpowers/specs/2026-12-02-lots-2-3-design.md](docs/superpowers/specs/2026-12-02-lots-2-3-design.md) · Guide d'installation iPhone : [docs/guide-iphone.md](docs/guide-iphone.md)
+
+La base de données est en version 2 : au premier lancement après mise à jour, les nouveaux espaces (séries, victoires) sont créés sans toucher aux données existantes.
+
+## Confidentialité
+
+- Données uniquement dans IndexedDB ; export / import manuel dans Réglages (la clé n'est jamais exportée).
+- La clé d'accès est saisie par la personne et reste sur l'appareil.
+- Requêtes réseau : uniquement `https://api.anthropic.com` : conversation, résumé de mémoire, texte de chaque repas, **les dernières notes de « Ce qui va bien »** (hors période de crise, et seulement celles sans mot sensible) et, pour le bilan demandé, les notes des 7 derniers jours et les noms des exercices (jamais les repas, calories ou charges).
+
+## Liste de contrôle iPhone (à faire par la personne, après mise en ligne)
+
+1. Safari → l'adresse → Partager → « Sur l'écran d'accueil » : l'icône ouvre l'app en plein écran, sans le bandeau « Tu es dans Safari ».
+2. Réglages : saisir sa clé → « Tester la connexion » → « Ça fonctionne ». Stockage protégé ou non.
+3. Mode avion → « Ça ne va pas ce soir » → phrase d'accueil, « Reste avec moi » → message de repli doux, 3114 visible, aucun écran vide.
+4. Réseau rétabli → vraie conversation en français, sans verdict ; boutons de retour ; après avoir quitté l'écran, un résumé court dans « Ce dont le coach se souvient ».
+5. Repas : « 2 œufs, du pain, un yaourt » → fourchette plausible ; la liste sans chiffres ; la semaine montre une moyenne, pas de total du jour.
+6. Rappel : créer l'automatisation d'après le guide ; noter ce qu'ouvre un toucher sur la notification.
+7. Export → fichier sans clé ; supprimer un repas ; importer → le repas revient, la clé locale est conservée.
+8. Voix : pour chacune des trois voix, cinq échanges dont un où la personne parle de son corps : ton conforme, aucun mot sur le physique des acteurs, aucune comparaison, aucun verdict ; « Plus doucement » change le ton.
+
+9. Muscu : ajouter deux séries (une avec charge, une sans) ; revenir un autre jour → « La dernière fois » s'affiche sous l'exercice ; supprimer une série.
+10. Ce qui va bien : noter une phrase ; ouvrir « Ça ne va pas ce soir » → « Un jour, tu avais noté : … » ; « Une autre » apparaît s'il y a plusieurs victoires.
+11. Bilan : rien ne s'affiche tant qu'on n'a pas touché « Voir le bilan » ; avec des notes, un texte bienveillant sans chiffre ; en mode avion, un bilan simple de ce qui a été noté.
+12. XP : ajouter une série → « +25 XP » (première du jour) puis « +5 XP » ; supprimer la série ne retire rien ; Réglages → décocher « Afficher l'XP » → plus rien sur l'écran Muscu.
+13. Sauvegarde : exporter, puis importer sur le même téléphone → séries et victoires reviennent. (Importer une sauvegarde faite avant le lot 2 remplace tout, séries et victoires comprises.)
+
+## Vérifié sur iPhone
+
+Lot 1 : vérifié par la personne (installation, clé, coach, repas, export). Lots 2 et 3 : _pas encore fait_ (points 9 à 12).
