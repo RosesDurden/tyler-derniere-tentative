@@ -10,26 +10,35 @@ export function buildImagePrompt(pieces: readonly string[], mode: ImageMode): st
     : `Une personne porte cette tenue : ${list}. Cadrée du cou aux genoux, visage non visible, posture naturelle et détendue, vêtements portés avec aisance, sans mettre le corps en avant. ${common}`;
 }
 
+/** « Nano Banana » (Gemini Flash Image). */
+export const IMAGE_MODEL = 'gemini-2.5-flash-image';
+
 /** Un seul appel POST à la clé de la personne ; rien n'est enregistré, l'image reste en mémoire. */
 export async function generateImage(key: string | null, prompt: string, fetchImpl: typeof fetch = (...a) => fetch(...a)): Promise<ImageResult> {
   if (!key) return { ok: false, reason: 'no-key' };
   let res: Response;
   try {
-    res = await fetchImpl('https://api.openai.com/v1/images/generations', {
+    res = await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${IMAGE_MODEL}:generateContent`, {
       method: 'POST',
-      headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
-      body: JSON.stringify({ model: 'gpt-image-1', prompt, n: 1, size: '1024x1024', quality: 'low' }),
+      headers: { 'x-goog-api-key': key, 'content-type': 'application/json' },
+      body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }),
     });
   } catch {
     return { ok: false, reason: 'network' };
   }
-  if (res.status === 401 || res.status === 403) return { ok: false, reason: 'auth' };
+  if (res.status === 400 || res.status === 401 || res.status === 403) {
+    // 400 « clé invalide » et refus de contenu se ressemblent : on les distingue par le corps si possible
+    if (res.status === 400) { try { const m = JSON.stringify((await res.json())?.error ?? ''); if (/API key|API_KEY/i.test(m)) return { ok: false, reason: 'auth' }; } catch { /* corps illisible */ } return { ok: false, reason: 'refused' }; }
+    return { ok: false, reason: 'auth' };
+  }
   if (res.status === 429) return { ok: false, reason: 'rate' };
   if (res.status >= 500) return { ok: false, reason: 'server' };
   if (!res.ok) return { ok: false, reason: 'refused' };
   try {
-    const b64 = (await res.json())?.data?.[0]?.b64_json;
-    if (typeof b64 === 'string' && /^[A-Za-z0-9+/=]+$/.test(b64)) return { ok: true, dataUrl: `data:image/png;base64,${b64}` };
+    const parts: any[] = (await res.json())?.candidates?.[0]?.content?.parts ?? [];
+    const img = parts.map(p => p?.inlineData ?? p?.inline_data).find(d => d && typeof d.data === 'string');
+    const mime = img?.mimeType ?? img?.mime_type ?? 'image/png';
+    if (img && /^[A-Za-z0-9+/=]+$/.test(img.data) && /^image\/(png|jpeg|webp)$/.test(mime)) return { ok: true, dataUrl: `data:${mime};base64,${img.data}` };
   } catch { /* tombe sur bad-response */ }
   return { ok: false, reason: 'bad-response' };
 }
