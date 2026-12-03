@@ -31,6 +31,9 @@ La clé reste sur ton téléphone. Elle n'est jamais exportée dans les sauvegar
 - **Sauvegarde :** Réglages → Exporter → un fichier est créé. Fais-le de temps en temps : c'est la seule protection si Safari efface les données.
 - **Rappel du soir :** Réglages → guide pas à pas pour créer l'automatisation dans l'app Raccourcis.
 
+## Observation
+Sur l'accueil, « Observation » lance deux semaines où tu notes tes repas comme d'habitude (humeur, mot, heure : facultatifs). Le bilan, sur demande, décrit sans juger et s'exporte en fichier texte.
+
 ## Si quelque chose ne va pas
 - **« Sur l'écran d'accueil » n'apparaît pas :** tu n'es pas dans Safari, ou tu es en navigation privée.
 - **Le coach répond toujours la même phrase douce :** la clé manque, est fausse ou n'a plus de crédit ; une petite ligne l'indique sous le message. Vérifie dans Réglages → Tester la connexion.

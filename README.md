@@ -101,3 +101,7 @@ Chaque tenue est aussi dessinée à plat, dans l'appli (formes simples et couleu
 ## Quantités et « J'ai mangé ça »
 - Chaque ingrédient a un ordre de grandeur en **mesures de cuisine** (« 1 petite poignée », « 2 carrés », « 3 cuillères à soupe », « 1 tranche »), pour 1 personne par défaut (« Pour N personnes » quand la recette en sert plusieurs). Volontairement pas de calories ; des grammes seulement pour les recettes de gâteaux à plusieurs. Testé pour toutes les recettes, y compris générées.
 - « J'ai mangé ça » (sur une recette ou dans la journée d'idées) l'ajoute aux repas du jour **sans chiffres** (comme « Noter sans chiffres ») et donne l'XP d'un repas noté, dans les mêmes limites.
+
+## Observation (`#/observation`)
+Une période de 14 jours que tu lances et arrêtes toi-même. Pendant ce temps, noter un repas peut s'accompagner, si tu veux, d'une humeur, d'un mot de contexte et de l'heure réelle (jusqu'à 48 h en arrière, jamais dans le futur). Un bilan sur demande décrit ce qui a été noté : repas jour par jour, intervalles entre repas d'une même journée, soirées où tu as écrit au coach, entraînements notés dans l'appli, repères protéines approximatifs, totaux estimés des jours passés seulement.
+Il ne fait pas : de verdict, d'objectif, de total du jour en cours, de suggestion de retirer ou remplacer un repas. Texte local, sans IA ni réseau. L'export est un fichier Markdown (`observation-<début>-<fin>.md`) à montrer à un·e diététicien·ne ou à un médecin ; il ne contient ni clé API ni conversation.
