@@ -6,7 +6,7 @@ import { AMBIANCES, OCCASIONS, outfitFor, shopLinks } from '../../core/style';
 const IMAGE_HINTS: Record<string, string> = {
   'no-key': "Il faut d'abord ajouter une clé pour les images dans Réglages.",
   'auth': "La clé pour les images n'est pas reconnue : tu peux la vérifier dans Réglages.",
-  'rate': "Le quota de ta clé est atteint (ou le service est très sollicité) : réessaie plus tard, ou vérifie ton quota chez Google.",
+  'rate': 'Le service est très sollicité, réessaie dans un moment.',
   'server': "Le service ne répond pas pour l'instant.",
   'refused': "Le service n'a pas accepté cette demande.",
   'bad-response': "Le service n'a pas renvoyé d'image.",

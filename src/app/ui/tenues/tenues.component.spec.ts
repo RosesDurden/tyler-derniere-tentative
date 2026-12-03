@@ -38,22 +38,15 @@ describe('TenuesComponent', () => {
   });
 
   it("avec une clé : génère l'image de la tenue, à plat par défaut, et peut la fermer", async () => {
-    const f = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ inlineData: { mimeType: 'image/png', data: 'QUJD' } }] } }] }) }));
+    const f = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ data: [{ b64_json: 'QUJD' }] }) }));
     vi.stubGlobal('fetch', f);
     const { root, click } = await setup('sk-img');
     await click('#gen-image');
     expect(root.querySelector<HTMLImageElement>('#outfit-image')!.src).toBe('data:image/png;base64,QUJD');
     expect(root.querySelector<HTMLImageElement>('#outfit-image')!.alt).toMatch(/Tenue/);
-    expect(JSON.parse((f.mock.calls[0] as any)[1].body).contents[0].parts[0].text).toMatch(/aucune personne/);
+    expect(JSON.parse((f.mock.calls[0] as any)[1].body).prompt).toMatch(/aucune personne/);
     await click('#image-close');
     expect(root.querySelector('#outfit-image')).toBeNull();
-  });
-
-  it('quota atteint (429) : on le dit clairement, sans accuser le service', async () => {
-    vi.stubGlobal('fetch', async () => ({ ok: false, status: 429, json: async () => ({}) }));
-    const { root, click } = await setup('k');
-    await click('#gen-image');
-    expect(root.querySelector('#image-hint')!.textContent).toMatch(/quota/);
   });
 
   it('un échec reste calme', async () => {

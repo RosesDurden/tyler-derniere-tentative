@@ -44,7 +44,7 @@ const VOICE_OPTIONS: { id: VoiceId; label: string }[] = [
                [value]="imageKeyInput()" (input)="imageKeyInput.set($any($event.target).value)" />
         <button id="save-image-key" type="button" (click)="saveImageKey(imgBox)">Enregistrer</button>
         @if (maskedImageKey()) { <p id="image-key-saved">Clé enregistrée (…{{ maskedImageKey() }})</p> }
-        <p class="note">Sert seulement à imaginer des tenues (écran Tenues), avec Gemini (« Nano Banana », clé de Google AI Studio). Selon ton compte, il peut y avoir un quota gratuit ou des frais de quelques centimes par image. Seule la liste des vêtements est envoyée : jamais ta photo ni tes données. Cette clé n'est pas incluse dans l'export.</p>
+        <p class="note">Sert seulement à imaginer des tenues (écran Tenues), chez OpenAI. Chaque image coûte quelques centimes sur ton compte. Seule la liste des vêtements est envoyée : jamais ta photo ni tes données. Cette clé n'est pas incluse dans l'export.</p>
       </section>
 
       <section>
