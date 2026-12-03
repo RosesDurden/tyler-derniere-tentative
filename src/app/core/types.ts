@@ -1,7 +1,7 @@
 export type ID = string;
 export const VOICE_IDS = ['doux', 'batman', 'tyler', 'bateman'] as const;
 export type VoiceId = typeof VOICE_IDS[number];
-export interface Settings { apiKey: string | null; reminderTime: string | null /* "HH:MM" */; voice: VoiceId; showXp: boolean }
+export interface Settings { apiKey: string | null; reminderTime: string | null /* "HH:MM" */; voice: VoiceId; showXp: boolean; imageKey: string | null }
 export interface ChatMessage { id: ID; sessionId: ID; role: 'user' | 'coach'; text: string; createdAt: string /* ISO */; feedback?: 'helped' | 'annoyed' }
 export interface Meal { id: ID; dayKey: string; createdAt: string; text: string; kcalMin: number | null; kcalMax: number | null }
 /** Une série de musculation : charge facultative en kg. */

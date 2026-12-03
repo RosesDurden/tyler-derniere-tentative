@@ -39,6 +39,15 @@ const VOICE_OPTIONS: { id: VoiceId; label: string }[] = [
       </section>
 
       <section>
+        <h2>Clé pour les images (facultatif)</h2>
+        <input #imgBox id="image-key" aria-label="Clé pour les images" type="password" autocomplete="off" placeholder="Colle ta clé ici"
+               [value]="imageKeyInput()" (input)="imageKeyInput.set($any($event.target).value)" />
+        <button id="save-image-key" type="button" (click)="saveImageKey(imgBox)">Enregistrer</button>
+        @if (maskedImageKey()) { <p id="image-key-saved">Clé enregistrée (…{{ maskedImageKey() }})</p> }
+        <p class="note">Sert seulement à imaginer des tenues (écran Tenues), chez OpenAI. Chaque image coûte quelques centimes sur ton compte. Seule la liste des vêtements est envoyée : jamais ta photo ni tes données. Cette clé n'est pas incluse dans l'export.</p>
+      </section>
+
+      <section>
         <h2>Voix du coach</h2>
         <select id="voice" aria-label="Voix du coach" [value]="voice()" (change)="setVoice($any($event.target).value)">
           @for (v of voices; track v.id) {
@@ -89,6 +98,8 @@ export class SettingsComponent implements OnInit {
   memory = signal<string | null>(null);
   reminderTime = signal('');
   showXp = signal(true);
+  imageKeyInput = signal('');
+  maskedImageKey = signal<string | null>(null);
 
   async ngOnInit() {
     const s = await this.deps.db.getSettings();
@@ -97,6 +108,7 @@ export class SettingsComponent implements OnInit {
     this.reminderTime.set(s.reminderTime ?? '');
     this.memory.set((await this.deps.db.getMemory())?.summary ?? null);
     this.maskedKey.set(s.apiKey ? s.apiKey.slice(-4) : null);
+    this.maskedImageKey.set(s.imageKey ? s.imageKey.slice(-4) : null);
     this.storageProtected.set(await requestPersistence());
   }
 
@@ -107,6 +119,15 @@ export class SettingsComponent implements OnInit {
     this.keyInput.set('');
     box.value = '';
     this.maskedKey.set(key.slice(-4));
+  }
+
+  async saveImageKey(box: HTMLInputElement) {
+    const key = this.imageKeyInput().trim();
+    if (!key) return;
+    await this.deps.db.saveSettings({ imageKey: key });
+    this.imageKeyInput.set('');
+    box.value = '';
+    this.maskedImageKey.set(key.slice(-4));
   }
 
   async testConnection() {

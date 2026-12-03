@@ -136,10 +136,10 @@ describe('AppDb lots 2 et 3', () => {
 
 describe('AppDb', () => {
   it('réglages par défaut puis fusionnés', async () => {
-    expect(await db.getSettings()).toEqual({ apiKey: null, reminderTime: null, voice: 'batman', showXp: true });
+    expect(await db.getSettings()).toEqual({ apiKey: null, reminderTime: null, voice: 'batman', showXp: true, imageKey: null });
     await db.saveSettings({ apiKey: 'sk-1' });
     const s = await db.saveSettings({ voice: 'tyler' });
-    expect(s).toEqual({ apiKey: 'sk-1', reminderTime: null, voice: 'tyler', showXp: true });
+    expect(s).toEqual({ apiKey: 'sk-1', reminderTime: null, voice: 'tyler', showXp: true, imageKey: null });
     expect(await db.getSettings()).toEqual(s);
   });
   it("messages d'une session dans l'ordre, feedback enregistré", async () => {
@@ -191,7 +191,7 @@ describe('AppDb', () => {
     expect((await db.listMeals('2026-12-01', '2026-12-03')).map(m => m.id)).toEqual(['new']);
     expect(await db.listSessionMessages('s1')).toEqual([]);
     expect((await db.listSessionMessages('s9')).length).toBe(1);
-    expect(await db.getSettings()).toEqual({ apiKey: 'sk-keep', reminderTime: '22:00', voice: 'doux', showXp: true });
+    expect(await db.getSettings()).toEqual({ apiKey: 'sk-keep', reminderTime: '22:00', voice: 'doux', showXp: true, imageKey: null });
     expect((await db.getMemory())!.summary).toBe('m');
   });
   describe('sauvegarde invalide : rien n\'est effacé', () => {

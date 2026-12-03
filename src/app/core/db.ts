@@ -27,7 +27,7 @@ export interface AppDb {
   importAll(b: Backup): Promise<void>;
 }
 
-const DEFAULTS: Settings = { apiKey: null, reminderTime: null, voice: 'batman', showXp: true };
+const DEFAULTS: Settings = { apiKey: null, reminderTime: null, voice: 'batman', showXp: true, imageKey: null };
 
 const isStr = (v: unknown): v is string => typeof v === 'string' && v.length > 0;
 const isKcal = (v: unknown) => v === null || (Number.isInteger(v) && (v as number) > 0);

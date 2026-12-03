@@ -170,3 +170,18 @@ describe('SettingsComponent — mémoire du coach', () => {
     expect(root.textContent).not.toContain('Aime marcher le soir.');
   });
 });
+
+describe('SettingsComponent clé des images', () => {
+  it("enregistre la clé des images à part, l'affiche masquée, la vide du champ", async () => {
+    const { deps, root, flush } = await setup();
+    const box = root.querySelector<HTMLInputElement>('#image-key')!;
+    expect(box.type).toBe('password');
+    type(box, 'sk-image-1234'); await flush();
+    root.querySelector<HTMLElement>('#save-image-key')!.click(); await flush();
+    expect((await deps.db.getSettings()).imageKey).toBe('sk-image-1234');
+    expect((await deps.db.getSettings()).apiKey).toBeNull();
+    expect(box.value).toBe('');
+    expect(root.querySelector('#image-key-saved')!.textContent).toContain('1234');
+    expect(root.textContent).not.toContain('sk-image-1234');
+  });
+});

@@ -162,3 +162,7 @@ progress::-moz-progress-bar { background: linear-gradient(90deg, var(--calm), va
 .emblem-label { text-align: center; opacity: .7; margin: 0 0 1rem; letter-spacing: .08em; text-transform: uppercase; font-size: .8rem; }
 #quote { font-size: 1.35rem; line-height: 1.5; text-align: center; margin: 0 0 1.25rem; padding: 1.25rem; border-radius: 20px; background: rgba(255,255,255,.06); }
 .voice-choice[aria-pressed="true"] { outline: 2px solid var(--accent); }
+
+/* Image de tenue */
+#outfit-image { width: 100%; border-radius: 20px; margin: .75rem 0 .5rem; display: block; }
+.mode-choice[aria-pressed="true"] { outline: 2px solid var(--accent); }

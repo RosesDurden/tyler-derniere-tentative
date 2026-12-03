@@ -1,5 +1,17 @@
-import { Component, computed, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
+import { DEPS } from '../../core/deps';
+import { ImageMode, buildImagePrompt, generateImage } from '../../core/image/generate';
 import { AMBIANCES, OCCASIONS, outfitFor, shopLinks } from '../../core/style';
+
+const IMAGE_HINTS: Record<string, string> = {
+  'no-key': "Il faut d'abord ajouter une clé pour les images dans Réglages.",
+  'auth': "La clé pour les images n'est pas reconnue : tu peux la vérifier dans Réglages.",
+  'rate': 'Le service est très sollicité, réessaie dans un moment.',
+  'server': "Le service ne répond pas pour l'instant.",
+  'refused': "Le service n'a pas accepté cette demande.",
+  'bad-response': "Le service n'a pas renvoyé d'image.",
+  'network': "Pas de connexion pour l'instant.",
+};
 
 @Component({
   selector: 'app-tenues',
@@ -32,11 +44,39 @@ import { AMBIANCES, OCCASIONS, outfitFor, shopLinks } from '../../core/style';
           }
         </ul>
       </section>
+      <section class="outfit-image-zone">
+        <div class="chips" role="group" aria-label="Présentation">
+          <button type="button" class="mode-choice" data-mode="plat" [attr.aria-pressed]="mode() === 'plat'" (click)="mode.set('plat')">À plat</button>
+          <button type="button" class="mode-choice" data-mode="porte" [attr.aria-pressed]="mode() === 'porte'" (click)="mode.set('porte')">Porté</button>
+        </div>
+        <button id="gen-image" type="button" [disabled]="busy()" (click)="imagine()">Imaginer cette tenue</button>
+        @if (busy()) { <p role="status" class="note">Je dessine…</p> }
+        @if (imageHint()) { <p id="image-hint" role="status" class="note">{{ imageHint() }}</p> }
+        @if (image()) {
+          <img id="outfit-image" [src]="image()" [alt]="'Tenue : ' + outfit().title" />
+          <button id="image-close" type="button" (click)="image.set(null)">Fermer</button>
+        }
+      </section>
       <p class="note">Ce sont des modèles connus, mais je ne vérifie ni leur disponibilité ni leur prix. Les liens ouvrent une recherche sur un autre site ; rien n'est acheté ni envoyé d'ici. Prends le temps, ou pas du tout : porter ce qui te plaît déjà est très bien.</p>
     </main>
   `,
 })
 export class TenuesComponent {
+  private deps = inject(DEPS);
+  mode = signal<ImageMode>('plat');
+  image = signal<string | null>(null);
+  imageHint = signal('');
+  busy = signal(false);
+  async imagine() {
+    if (this.busy()) return;
+    this.busy.set(true); this.imageHint.set(''); this.image.set(null);
+    try {
+      const key = (await this.deps.db.getSettings()).imageKey;
+      const r = await generateImage(key, buildImagePrompt(this.outfit().pieces.map(p => p.model), this.mode()));
+      if (r.ok) this.image.set(r.dataUrl); else this.imageHint.set(IMAGE_HINTS[r.reason]);
+    } finally { this.busy.set(false); }
+  }
+
   occasions = OCCASIONS;
   ambiances = AMBIANCES;
   occasion = signal<typeof OCCASIONS[number]['id']>('quotidien');
