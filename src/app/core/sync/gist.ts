@@ -1,6 +1,7 @@
 import { Deps } from '../deps';
 import { Backup } from '../types';
 import { decryptText, encryptText } from './crypto';
+import { mergeBackups } from './merge';
 
 export const SYNC_FILE = 'compagnon.enc.json';
 export const MIN_PASS = 8;
@@ -71,11 +72,7 @@ export async function pushSync(deps: Deps, pass: string, f: F = (...a) => fetch(
   return { savedAt: payload.savedAt };
 }
 
-/** Récupère l'état envoyé : remplace les données de cet appareil, et les clés API si elles sont présentes. */
-export async function pullSync(deps: Deps, pass: string, f: F = (...a) => fetch(...a)): Promise<{ savedAt: string }> {
-  const { token, gistId: known } = await cfg(deps, pass);
-  const id = known ?? await findGistId(token, f);
-  if (!id) throw new SyncError('no-gist');
+async function fetchRemote(token: string, id: string, pass: string, f: F): Promise<SyncPayload> {
   const gist = await call(token, f, `/gists/${id}`);
   const file = gist?.files?.[SYNC_FILE];
   if (!file) throw new SyncError('no-gist');
@@ -85,6 +82,15 @@ export async function pullSync(deps: Deps, pass: string, f: F = (...a) => fetch(
   catch (e) { throw new SyncError((e as Error).message === 'sync-wrong-passphrase' ? 'wrong-passphrase' : 'invalid'); }
   const keyOk = (k: unknown) => k === null || (typeof k === 'string' && k.length > 0 && k.length < 500);
   if (!payload || payload.v !== 1 || typeof payload.savedAt !== 'string' || !keyOk(payload.apiKey) || !keyOk(payload.imageKey)) throw new SyncError('invalid');
+  return payload as SyncPayload;
+}
+
+/** Récupère l'état envoyé : remplace les données de cet appareil, et les clés API si elles sont présentes. */
+export async function pullSync(deps: Deps, pass: string, f: F = (...a) => fetch(...a)): Promise<{ savedAt: string }> {
+  const { token, gistId: known } = await cfg(deps, pass);
+  const id = known ?? await findGistId(token, f);
+  if (!id) throw new SyncError('no-gist');
+  const payload = await fetchRemote(token, id, pass, f);
   try { await deps.db.importAll(payload.backup); } catch { throw new SyncError('invalid'); }
   await deps.db.saveSettings({
     syncGistId: id,
@@ -92,4 +98,32 @@ export async function pullSync(deps: Deps, pass: string, f: F = (...a) => fetch(
     ...(payload.imageKey ? { imageKey: payload.imageKey } : {}),
   });
   return { savedAt: payload.savedAt };
+}
+
+/**
+ * Un seul geste : récupère ce qui est en ligne, le réunit avec cet appareil (sans rien perdre ni ressusciter ce qui a été supprimé),
+ * puis renvoie le tout. Sans rien en ligne encore, c'est un premier envoi. Une clé API déjà présente ici est gardée.
+ */
+export async function syncNow(deps: Deps, pass: string, f: F = (...a) => fetch(...a)): Promise<{ savedAt: string; added: number }> {
+  const { token, gistId: known } = await cfg(deps, pass);
+  const id = known ?? await findGistId(token, f);
+  let added = 0;
+  if (id) {
+    let remote: SyncPayload | null = null;
+    try { remote = await fetchRemote(token, id, pass, f); }
+    catch (e) { if (!(e instanceof SyncError && e.kind === 'no-gist')) throw e; }
+    if (remote) {
+      const local = await deps.db.exportAll();
+      const merged = mergeBackups(local, remote.backup, deps.now());
+      added = (merged.meals.length - local.meals.length) + ((merged.sets?.length ?? 0) - (local.sets?.length ?? 0)) + ((merged.wins?.length ?? 0) - (local.wins?.length ?? 0));
+      try { await deps.db.importAll(merged); } catch { throw new SyncError('invalid'); }
+      const mine = await deps.db.getSettings();
+      await deps.db.saveSettings({
+        ...(!mine.apiKey && remote.apiKey ? { apiKey: remote.apiKey } : {}),
+        ...(!mine.imageKey && remote.imageKey ? { imageKey: remote.imageKey } : {}),
+      });
+    }
+  }
+  const { savedAt } = await pushSync(deps, pass, f);
+  return { savedAt, added };
 }

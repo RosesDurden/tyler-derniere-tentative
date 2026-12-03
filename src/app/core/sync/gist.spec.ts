@@ -1,4 +1,4 @@
-import { pullSync, pushSync, SYNC_FILE } from './gist';
+import { pullSync, pushSync, syncNow, SYNC_FILE } from './gist';
 import { makeTestDeps } from '../../testing/helpers';
 
 /** Un faux api.github.com en mémoire. */
@@ -92,5 +92,34 @@ describe('sync Gist', () => {
     await pushSync(deps, PASS, gh.f);
     expect(gh.gists.size).toBe(1);
     expect((await deps.db.getSettings()).syncGistId).toBe('g1');
+  });
+
+  it("synchroniser : réunit les deux appareils, n'écrase rien, respecte les suppressions, et les deux voient la même chose", async () => {
+    const gh = fakeGithub();
+    const a = await makeTestDeps(); const b = await makeTestDeps();
+    for (const d of [a, b]) await d.db.saveSettings({ syncToken: 't' });
+    await a.db.saveSettings({ apiKey: 'sk-a' });
+    await a.db.addMeal({ id: 'ma', dayKey: '2026-12-01', createdAt: '2026-12-01T12:00:00.000Z', text: 'sur a', kcalMin: null, kcalMax: null });
+    await a.db.addMeal({ id: 'gone', dayKey: '2026-12-01', createdAt: '2026-12-01T12:05:00.000Z', text: 'à effacer', kcalMin: null, kcalMax: null });
+    expect((await syncNow(a, PASS, gh.f)).added).toBe(0);            // premier envoi
+    await b.db.addMeal({ id: 'mb', dayKey: '2026-12-01', createdAt: '2026-12-01T13:00:00.000Z', text: 'sur b', kcalMin: null, kcalMax: null });
+    const rb = await syncNow(b, PASS, gh.f);
+    expect(rb.added).toBe(2);                                        // ma + gone reçus
+    expect((await b.db.getSettings()).apiKey).toBe('sk-a');          // clé reprise car absente ici
+    await b.db.deleteMeal('gone');
+    await syncNow(b, PASS, gh.f);
+    await syncNow(a, PASS, gh.f);
+    const ids = async (d: typeof a) => (await d.db.listMeals('2026-12-01', '2026-12-01')).map(m => m.id).sort();
+    expect(await ids(a)).toEqual(['ma', 'mb']);
+    expect(await ids(b)).toEqual(['ma', 'mb']);
+  });
+  it("synchroniser avec un mauvais mot de passe : rien n'est modifié sur l'appareil", async () => {
+    const gh = fakeGithub();
+    const a = await makeTestDeps(); const b = await makeTestDeps();
+    for (const d of [a, b]) await d.db.saveSettings({ syncToken: 't' });
+    await syncNow(a, PASS, gh.f);
+    await b.db.addMeal({ id: 'k', dayKey: '2026-12-01', createdAt: '2026-12-01T13:00:00.000Z', text: 'garde', kcalMin: null, kcalMax: null });
+    await expect(syncNow(b, 'un autre mot de passe', gh.f)).rejects.toMatchObject({ kind: 'wrong-passphrase' });
+    expect((await b.db.listMeals('2026-12-01', '2026-12-01')).length).toBe(1);
   });
 });

@@ -1,4 +1,18 @@
-import { Component } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
+import { DEPS } from '../../core/deps';
+import { SyncError, SyncErrorKind, syncNow } from '../../core/sync/gist';
+
+const SYNC_TEXT: Record<SyncErrorKind, string> = {
+  'no-token': 'Pour synchroniser, enregistre d\'abord ton jeton GitHub dans Réglages.',
+  'no-gist': 'Rien à récupérer pour l\'instant.',
+  'short-pass': 'Le mot de passe doit faire au moins 8 caractères.',
+  auth: 'Le jeton GitHub est refusé : vérifie-le dans Réglages.',
+  network: 'Pas de connexion internet.',
+  'wrong-passphrase': 'Ce mot de passe ne convient pas. Rien n\'a été modifié.',
+  invalid: 'Les données reçues sont illisibles. Rien n\'a été modifié.',
+  'too-big': 'La sauvegarde est trop volumineuse pour cette méthode.',
+  server: 'GitHub ne répond pas pour l\'instant.',
+};
 
 @Component({
   selector: 'app-home',
@@ -12,6 +26,19 @@ import { Component } from '@angular/core';
       <section class="hero">
         <a id="help-tonight" class="big-button" href="#/coach">Ça ne va pas ce soir</a>
         <p class="hero-sub">Je suis là. Tu n'as rien à faire de particulier.</p>
+      </section>
+
+      <section class="sync-home">
+        <button id="sync-now" type="button" class="big-button secondary" [disabled]="busy()" (click)="go()">Synchroniser les données</button>
+        @if (askPass()) {
+          <div id="sync-ask">
+            <input id="sync-home-pass" aria-label="Mot de passe de synchronisation" type="password" autocomplete="off" placeholder="Mot de passe de synchronisation"
+                   [value]="pass()" (input)="pass.set($any($event.target).value)" />
+            <label><input id="sync-remember" type="checkbox" [checked]="remember()" (change)="remember.set($any($event.target).checked)" /> Retenir sur cet appareil</label>
+            <button id="sync-go" type="button" [disabled]="busy()" (click)="run()">Synchroniser</button>
+          </div>
+        }
+        @if (message()) { <p id="sync-home-msg" role="status" class="note">{{ message() }} @if (needsSetup()) { <a id="sync-setup" href="#/reglages">Ouvrir Réglages</a> }</p> }
       </section>
 
       <nav class="footer-links" aria-label="Menu">
@@ -64,4 +91,38 @@ import { Component } from '@angular/core';
     </main>
   `,
 })
-export class HomeComponent {}
+export class HomeComponent {
+  private deps = inject(DEPS);
+  busy = signal(false);
+  message = signal('');
+  askPass = signal(false);
+  needsSetup = signal(false);
+  pass = signal('');
+  remember = signal(true);
+  /** Remplaçable dans les tests. */
+  syncFetch: typeof fetch = (...a) => fetch(...a);
+
+  async go() {
+    const s = await this.deps.db.getSettings();
+    if (!s.syncToken) { this.needsSetup.set(true); this.message.set(SYNC_TEXT['no-token']); return; }
+    this.needsSetup.set(false);
+    if (s.syncPass) { this.pass.set(s.syncPass); await this.run(true); return; }
+    this.message.set(''); this.askPass.set(true);
+  }
+
+  async run(fromStored = false) {
+    this.busy.set(true); this.message.set('Synchronisation…'); this.needsSetup.set(false);
+    try {
+      const r = await syncNow(this.deps, this.pass(), this.syncFetch);
+      if (this.remember() && !fromStored) await this.deps.db.saveSettings({ syncPass: this.pass() });
+      this.askPass.set(false); this.pass.set('');
+      this.message.set(r.added > 0 ? `Synchronisé : ${r.added} élément${r.added > 1 ? 's' : ''} reçu${r.added > 1 ? 's' : ''} de l'autre appareil.` : 'Synchronisé.');
+    } catch (e) {
+      const kind = e instanceof SyncError ? e.kind : 'server';
+      if (kind === 'wrong-passphrase') await this.deps.db.saveSettings({ syncPass: null });
+      this.needsSetup.set(kind === 'auth');
+      if (kind === 'wrong-passphrase' || kind === 'short-pass') this.askPass.set(true);
+      this.message.set(SYNC_TEXT[kind]);
+    } finally { this.busy.set(false); }
+  }
+}

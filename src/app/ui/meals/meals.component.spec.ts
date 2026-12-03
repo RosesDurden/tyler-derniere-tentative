@@ -345,4 +345,53 @@ describe('MealsComponent', () => {
       expect(JSON.stringify(await deps.db.exportAll())).not.toContain('AAAA');
     });
   });
+
+  describe('estimer après coup', () => {
+    async function setupLate(ask: (r: any) => Promise<string>) {
+      const deps = await makeTestDeps(ask);
+      await deps.db.addMeal({ id: 'old', dayKey: '2026-11-29', createdAt: '2026-11-29T12:00:00.000Z', text: '3 tortillas', kcalMin: null, kcalMax: null });
+      await deps.db.addMeal({ id: 'done', dayKey: '2026-12-01', createdAt: '2026-12-01T12:00:00.000Z', text: 'riz', kcalMin: 300, kcalMax: 400 });
+      await deps.db.addMeal({ id: 'ancient', dayKey: '2026-11-10', createdAt: '2026-11-10T12:00:00.000Z', text: 'très vieux', kcalMin: null, kcalMax: null });
+      TestBed.configureTestingModule({ imports: [MealsComponent], providers: [{ provide: DEPS, useValue: deps }] });
+      const fixture = TestBed.createComponent(MealsComponent);
+      const flush = async () => { await fixture.whenStable(); await new Promise(r => setTimeout(r, 40)); await fixture.whenStable(); };
+      await flush();
+      const root = fixture.nativeElement as HTMLElement;
+      return { deps, root, flush, click: async (sel: string) => { root.querySelector<HTMLElement>(sel)!.click(); await flush(); } };
+    }
+    it("liste les repas des 7 derniers jours sans chiffres, et eux seuls", async () => {
+      const { root } = await setupLate(async () => '{"kcalMin":400,"kcalMax":600}');
+      const items = [...root.querySelectorAll('#to-estimate .pending-item')].map(e => e.textContent);
+      expect(items.length).toBe(1);
+      expect(items[0]).toContain('3 tortillas');
+    });
+    it("relancer l'estimation enregistre la fourchette et retire le repas de la liste", async () => {
+      const { deps, root, click } = await setupLate(async () => '{"kcalMin":400,"kcalMax":600}');
+      await click('.re-estimate');
+      expect((await deps.db.listMeals('2026-11-29', '2026-11-29'))[0]).toMatchObject({ kcalMin: 400, kcalMax: 600 });
+      expect(root.querySelector('#to-estimate')).toBeNull();
+    });
+    it("échec : message calme, saisie manuelle possible, le repas reste noté", async () => {
+      const { deps, root, flush, click } = await setupLate(async () => 'bof');
+      await click('.re-estimate');
+      expect(root.querySelector('.re-fail')).not.toBeNull();
+      expect((await deps.db.listMeals('2026-11-29', '2026-11-29'))[0].kcalMin).toBeNull();
+      const input = root.querySelector<HTMLInputElement>('#re-manual')!;
+      input.value = '550'; input.dispatchEvent(new Event('input')); await flush();
+      await click('#re-manual-save');
+      expect((await deps.db.listMeals('2026-11-29', '2026-11-29'))[0]).toMatchObject({ kcalMin: 550, kcalMax: 550 });
+    });
+    it("un repas d'aujourd'hui déjà chiffré peut être réestimé depuis son détail", async () => {
+      const deps = await makeTestDeps(async () => '{"kcalMin":500,"kcalMax":700}');
+      await deps.db.addMeal({ id: 't', dayKey: '2026-12-01', createdAt: '2026-12-01T12:00:00.000Z', text: 'pâtes', kcalMin: 100, kcalMax: 200 });
+      TestBed.configureTestingModule({ imports: [MealsComponent], providers: [{ provide: DEPS, useValue: deps }] });
+      const fixture = TestBed.createComponent(MealsComponent);
+      const flush = async () => { await fixture.whenStable(); await new Promise(r => setTimeout(r, 40)); await fixture.whenStable(); };
+      await flush();
+      const root = fixture.nativeElement as HTMLElement;
+      root.querySelector<HTMLElement>('.meal-item')!.click(); await flush();
+      root.querySelector<HTMLElement>('.re-estimate-again')!.click(); await flush();
+      expect((await deps.db.listMeals('2026-12-01', '2026-12-01'))[0]).toMatchObject({ kcalMin: 500, kcalMax: 700 });
+    });
+  });
 });

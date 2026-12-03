@@ -3,6 +3,8 @@ import { CRISIS_FALLBACK_MESSAGE, GUARDRAILS, STATIC_OPENING, FALLBACK_COACH_MES
 import { HelpCardComponent } from '../../ui/help/help-card.component';
 import { HomeComponent } from '../../ui/home/home.component';
 import { provideRouter } from '@angular/router';
+import { DEPS } from '../deps';
+import { makeTestDeps } from '../../testing/helpers';
 
 describe('guardrails', () => {
   it('détecte la détresse malgré majuscules et accents', () => {
@@ -111,7 +113,7 @@ describe('carte d\'aide', () => {
     expect(el.querySelector('a[href="tel:3114"]')).not.toBeNull();
   });
   it("l'accueil a un lien permanent et discret « Besoin d'aide maintenant »", async () => {
-    TestBed.configureTestingModule({ imports: [HomeComponent], providers: [provideRouter([])] });
+    TestBed.configureTestingModule({ imports: [HomeComponent], providers: [provideRouter([]), { provide: DEPS, useValue: await makeTestDeps() }] });
     const f = TestBed.createComponent(HomeComponent);
     await f.whenStable();
     const a = (f.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>('#need-help-now')!;

@@ -194,3 +194,8 @@ progress::-moz-progress-bar { background: linear-gradient(90deg, var(--calm), va
 .qty { display: inline-flex; align-items: center; gap: .5rem; margin-left: .5rem; }
 .qty button { min-width: 2.25rem; }
 .food-qty { min-width: 1.5rem; text-align: center; }
+
+/* Synchroniser (accueil) */
+.sync-home { margin: .75rem 0; text-align: center; }
+.big-button.secondary { background: transparent; border: 2px solid var(--accent); color: var(--accent); }
+.pending-item { display: flex; justify-content: space-between; align-items: center; gap: .5rem; margin: .4rem 0; }

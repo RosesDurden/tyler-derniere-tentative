@@ -289,4 +289,13 @@ describe('observation : champs de repas et période', () => {
     await bad({ ...meal('m1', '2026-12-01'), recipeId: '<x>' });
     await expect(db.importAll({ ...base, observationStart: '2026-13-40' } as any)).rejects.toThrow();
   });
+
+  it("une suppression est mémorisée dans la sauvegarde (pour la synchronisation) ; liste invalide refusée", async () => {
+    const db = await openAppDb('del-' + Math.random());
+    await db.addMeal({ id: 'x', dayKey: '2026-12-01', createdAt: '2026-12-01T12:00:00.000Z', text: 'a', kcalMin: null, kcalMax: null });
+    await db.deleteMeal('x');
+    const b = await db.exportAll();
+    expect(b.deleted).toEqual(['x']);
+    await expect(db.importAll({ ...b, deleted: [1 as any] })).rejects.toThrow();
+  });
 });

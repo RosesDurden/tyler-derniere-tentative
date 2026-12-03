@@ -72,6 +72,8 @@ export function validateBackup(b: any): asserts b is Backup {
   }
   for (const f of opt(b.favorites)) if (!isFavoriteId(f)) bad();
   if (b.favorites !== undefined && b.favorites.length > 500) bad();
+  for (const d of opt(b.deleted)) if (!isStr(d)) bad();
+  if (b.deleted !== undefined && b.deleted.length > 500) bad();
   if (b.memory !== null && b.memory !== undefined && !(isObj(b.memory) && typeof b.memory.summary === 'string' && typeof b.memory.updatedAt === 'string')) bad();
 }
 
@@ -94,6 +96,13 @@ export async function openAppDb(name = 'compagnon'): Promise<AppDb> {
       // Versions suivantes : « if (oldVersion < 4) { … } » sans toucher aux données existantes.
     },
   });
+
+  /** Mémorise les suppressions (500 dernières) pour que la synchronisation ne ressuscite pas un élément effacé. */
+  const forget = async (id: string) => {
+    const s = (await db.get('settings', 'main')) ?? {};
+    const list = [...((s.syncDeleted as string[] | undefined) ?? []).filter((x: string) => x !== id), id].slice(-500);
+    await db.put('settings', { ...s, syncDeleted: list }, 'main');
+  };
 
   const getSettings = async (): Promise<Settings> =>
   {
@@ -122,19 +131,19 @@ export async function openAppDb(name = 'compagnon'): Promise<AppDb> {
     },
     async addMeal(m) { await db.put('meals', m); },
     async updateMeal(m) { await db.put('meals', m); },
-    async deleteMeal(id) { await db.delete('meals', id); },
+    async deleteMeal(id) { await db.delete('meals', id); await forget(id); },
     async listMeals(from, to) {
       const all: Meal[] = await db.getAllFromIndex('meals', 'dayKey', IDBKeyRange.bound(from, to));
       return all.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
     },
     async addSet(s) { await db.put('sets', s); },
-    async deleteSet(id) { await db.delete('sets', id); },
+    async deleteSet(id) { await db.delete('sets', id); await forget(id); },
     async listSets(from, to) {
       const all: WorkoutSet[] = await db.getAllFromIndex('sets', 'dayKey', IDBKeyRange.bound(from, to));
       return all.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
     },
     async addWin(w) { await db.put('wins', w); },
-    async deleteWin(id) { await db.delete('wins', id); },
+    async deleteWin(id) { await db.delete('wins', id); await forget(id); },
     async listWins(from, to) {
       const all: Win[] = await db.getAllFromIndex('wins', 'dayKey', IDBKeyRange.bound(from, to));
       return all.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
@@ -172,6 +181,7 @@ export async function openAppDb(name = 'compagnon'): Promise<AppDb> {
         favorites: s.favorites,
         observationStart: s.observationStart,
         observationEnd: s.observationEnd,
+        deleted: s.syncDeleted ?? [],
       };
     },
     async importAll(b) {
@@ -193,7 +203,7 @@ export async function openAppDb(name = 'compagnon'): Promise<AppDb> {
       for (const w of b.wins ?? []) await tx.objectStore('wins').put(w);
       if (b.memory) await tx.objectStore('memory').put(b.memory, 'main');
       const cur = { ...DEFAULTS, ...((await tx.objectStore('settings').get('main')) ?? {}) };
-      await tx.objectStore('settings').put({ ...cur, reminderTime: b.reminderTime, voice: b.voice, ...(b.favorites !== undefined ? { favorites: b.favorites } : {}), ...(b.observationStart !== undefined ? { observationStart: b.observationStart } : {}), ...(b.observationEnd !== undefined ? { observationEnd: b.observationEnd } : {}) }, 'main');
+      await tx.objectStore('settings').put({ ...cur, reminderTime: b.reminderTime, voice: b.voice, ...(b.favorites !== undefined ? { favorites: b.favorites } : {}), ...(b.observationStart !== undefined ? { observationStart: b.observationStart } : {}), ...(b.observationEnd !== undefined ? { observationEnd: b.observationEnd } : {}), ...(b.deleted !== undefined ? { syncDeleted: b.deleted } : {}) }, 'main');
       await tx.done;
     },
   };

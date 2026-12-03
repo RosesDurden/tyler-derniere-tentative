@@ -5,7 +5,7 @@ import { awardForMeal } from '../../core/xp/xp';
 import { FoodItem, clampQty, fileToJpegBase64, foodsToText, identifyFoods } from '../../core/meals/photo';
 import { isBarcode, kcalForGrams, lookupBarcode, Product } from '../../core/meals/barcode';
 import { startScan } from '../../core/meals/scanner';
-import { dayKey } from '../../core/dates';
+import { addDaysKey, dayKey } from '../../core/dates';
 import { Meal, MOODS, Mood } from '../../core/types';
 import { observationState } from '../../core/observation/period';
 
@@ -127,6 +127,27 @@ type Stage = 'idle' | 'proposal' | 'failed' | 'manual' | 'scan' | 'product' | 'p
         </section>
       }
 
+      @if (pending().length) {
+        <section id="to-estimate">
+          <h2>À estimer</h2>
+          <p class="note">Des repas notés sans chiffres. Tu peux relancer l'estimation quand tu veux.</p>
+          @for (m of pending(); track m.id) {
+            <div class="pending-item">
+              <span>{{ m.text }} <small>({{ m.dayKey === today() ? "aujourd'hui" : m.dayKey }})</small></span>
+              <button type="button" class="re-estimate" [attr.data-id]="m.id" [disabled]="reBusy() === m.id" (click)="reEstimate(m)">Estimer</button>
+            </div>
+            @if (reFail() === m.id) {
+              <div class="re-fail" role="status">
+                <p class="note">{{ reHint() }}</p>
+                <input id="re-manual" aria-label="Nombre de kcal" type="text" inputmode="numeric" placeholder="Ou saisis un nombre de kcal"
+                       [value]="reManual()" (input)="reManual.set($any($event.target).value)" />
+                <button id="re-manual-save" type="button" (click)="reSaveManual(m)">Enregistrer</button>
+              </div>
+            }
+          }
+        </section>
+      }
+
       <section id="meal-list">
         <h2>Aujourd'hui</h2>
         @for (m of meals(); track m.id) {
@@ -148,6 +169,7 @@ type Stage = 'idle' | 'proposal' | 'failed' | 'manual' | 'scan' | 'product' | 'p
                 <button id="save-edit" type="button" (click)="saveEdit(m)">Enregistrer</button>
               </div>
             }
+            @if (m.kcalMin !== null) { <button type="button" class="re-estimate-again" (click)="reEstimate(m)">Estimer à nouveau</button> }
             <button type="button" class="delete-meal" (click)="remove(m.id)">Supprimer</button>
           }
         }
@@ -191,6 +213,28 @@ export class MealsComponent implements OnInit, OnDestroy {
 
   /** « HH:MM » → date. Après minuit mais avant 4 h, une heure du soir veut dire la veille. */
   yesterday = signal(false);
+  pending = signal<Meal[]>([]);
+  today = computed(() => dayKey(this.deps.now()));
+  reBusy = signal<string | null>(null);
+  reFail = signal<string | null>(null);
+  reHint = signal('');
+  reManual = signal('');
+  /** Relance l'estimation d'un repas déjà noté ; en cas d'échec, message calme et saisie à la main possible. */
+  async reEstimate(m: Meal) {
+    this.reBusy.set(m.id); this.reFail.set(null);
+    const r = await estimateMeal(this.deps, m.text);
+    this.reBusy.set(null);
+    if (r.ok) { await this.deps.db.updateMeal({ ...m, kcalMin: r.estimate.kcalMin, kcalMax: r.estimate.kcalMax }); await this.refresh(); return; }
+    this.reHint.set(FAIL_HINTS[r.reason] ?? FAIL_HINTS['invalid']);
+    this.reManual.set(''); this.reFail.set(m.id);
+  }
+  async reSaveManual(m: Meal) {
+    const n = parseManualKcal(this.reManual());
+    if (n === null) { this.reHint.set('Entre un nombre entier entre 1 et 20000.'); return; }
+    await this.deps.db.updateMeal({ ...m, kcalMin: n, kcalMax: n });
+    this.reFail.set(null);
+    await this.refresh();
+  }
   clampQty = clampQty;
   foods = signal<FoodItem[]>([]);
   extraFood = signal('');
@@ -266,6 +310,7 @@ export class MealsComponent implements OnInit, OnDestroy {
   private async refresh() {
     const today = dayKey(this.deps.now());
     this.meals.set(await this.deps.db.listMeals(today, today));
+    this.pending.set((await this.deps.db.listMeals(addDaysKey(today, -6), today)).filter(m => m.kcalMin === null && !m.recipeId).sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
   }
 
   /** Si le texte change, la proposition ne le décrit plus : on repart de zéro. */
