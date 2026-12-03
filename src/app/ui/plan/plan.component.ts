@@ -61,7 +61,7 @@ export class PlanComponent implements OnInit {
     this.overrides.update(o => ({ ...o, [s.slot]: r }));
   }
   async logMeal(r: Recipe) {
-    await saveMeal(this.deps, r.title, null);
+    await saveMeal(this.deps, r.title, null, { recipeId: r.id });
     await awardForMeal(this.deps);
     this.logged.set(r.title);
   }

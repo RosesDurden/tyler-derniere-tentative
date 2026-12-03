@@ -79,6 +79,7 @@ describe('RecettesComponent', () => {
     expect(meals.length).toBe(1);
     expect(meals[0].text).toBe('Porridge banane-cannelle');
     expect(meals[0].kcalMin).toBeNull();
+    expect(meals[0].recipeId).toBe('porridge');
     expect((await deps.db.listXp('2026-12-01', '2026-12-01')).map(e => e.kind)).toEqual(['meal']);
   });
 });

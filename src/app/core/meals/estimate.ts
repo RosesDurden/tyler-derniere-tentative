@@ -1,6 +1,6 @@
 import { Deps } from '../deps';
 import { AiError, AiErrorKind, MODEL_LIGHT } from '../ai/client';
-import { Meal } from '../types';
+import { Meal, MOODS } from '../types';
 import { dayKey } from '../dates';
 
 export interface MealEstimate { kcalMin: number; kcalMax: number }
@@ -45,12 +45,28 @@ export async function estimateMeal(deps: Deps, text: string): Promise<EstimateRe
   }
 }
 
-export async function saveMeal(deps: Deps, text: string, kcal: MealEstimate | null): Promise<Meal> {
-  const now = deps.now();
+export interface MealExtras { recipeId?: string; mood?: Meal['mood']; context?: string; eatenAt?: Date }
+
+/** Heure corrigée : jusqu'à 48 h en arrière, jamais dans le futur ; la journée suit la règle de 4 h. */
+export function resolveEatenAt(now: Date, wanted: Date | undefined): { createdAt: string; dayKey: string; eatenAt?: string } | null {
+  if (!wanted) return { createdAt: now.toISOString(), dayKey: dayKey(now) };
+  const t = wanted.getTime();
+  if (Number.isNaN(t) || t > now.getTime() || now.getTime() - t > 48 * 3600 * 1000) return null;
+  return { createdAt: wanted.toISOString(), dayKey: dayKey(wanted), eatenAt: wanted.toISOString() };
+}
+
+export async function saveMeal(deps: Deps, text: string, kcal: MealEstimate | null, extras: MealExtras = {}): Promise<Meal> {
+  const when = resolveEatenAt(deps.now(), extras.eatenAt);
+  if (!when) throw new Error('eaten-at');
   const meal: Meal = {
-    id: deps.newId(), dayKey: dayKey(now), createdAt: now.toISOString(), text: text.trim(),
+    id: deps.newId(), dayKey: when.dayKey, createdAt: when.createdAt, text: text.trim(),
     kcalMin: kcal?.kcalMin ?? null, kcalMax: kcal?.kcalMax ?? null,
   };
+  if (when.eatenAt) meal.eatenAt = when.eatenAt;
+  if (extras.recipeId) meal.recipeId = extras.recipeId;
+  if (extras.mood && (MOODS as readonly string[]).includes(extras.mood)) meal.mood = extras.mood;
+  const ctx = extras.context?.trim().slice(0, 140);
+  if (ctx) meal.context = ctx;
   await deps.db.addMeal(meal);
   return meal;
 }

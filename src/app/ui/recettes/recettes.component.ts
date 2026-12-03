@@ -91,7 +91,7 @@ export class RecettesComponent implements OnInit {
 
   /** Ajoute la recette aux repas du jour, sans chiffres ; l'XP part en silence comme pour un repas noté. */
   async logMeal(r: Recipe) {
-    await saveMeal(this.deps, r.title, null);
+    await saveMeal(this.deps, r.title, null, { recipeId: r.id });
     await awardForMeal(this.deps);
     this.logged.set(r.id);
   }

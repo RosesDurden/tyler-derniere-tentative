@@ -1,5 +1,5 @@
 import { makeTestDeps } from '../../testing/helpers';
-import { parseEstimate, estimateMeal, saveMeal, parseManualKcal } from './estimate';
+import { parseEstimate, estimateMeal, saveMeal, parseManualKcal, resolveEatenAt } from './estimate';
 import { AiError } from '../ai/client';
 
 describe('parseEstimate', () => {
@@ -67,5 +67,48 @@ describe('saveMeal', () => {
     const meal = await saveMeal(deps, 'une pomme', null);
     expect(meal.kcalMin).toBeNull();
     expect(meal.kcalMax).toBeNull();
+  });
+});
+
+describe('resolveEatenAt (heure corrigée)', () => {
+  const now = new Date(2026, 11, 3, 10, 0);
+  it('sans heure voulue : null extras, maintenant', () => {
+    expect(resolveEatenAt(now, undefined)).toEqual({ createdAt: now.toISOString(), dayKey: '2026-12-03' });
+  });
+  it('hier 23:00 : rangé sous la bonne journée', () => {
+    const w = new Date(2026, 11, 2, 23, 0);
+    expect(resolveEatenAt(now, w)).toEqual({ createdAt: w.toISOString(), dayKey: '2026-12-02', eatenAt: w.toISOString() });
+  });
+  it('frontière 04:00 : 03:59 appartient à la veille, 04:01 au jour', () => {
+    const n = new Date(2026, 11, 3, 12, 0);
+    expect(resolveEatenAt(n, new Date(2026, 11, 3, 3, 59))!.dayKey).toBe('2026-12-02');
+    expect(resolveEatenAt(n, new Date(2026, 11, 3, 4, 1))!.dayKey).toBe('2026-12-03');
+  });
+  it('futur ou plus de 48 h en arrière : refusé', () => {
+    expect(resolveEatenAt(now, new Date(2026, 11, 3, 10, 5))).toBeNull();
+    expect(resolveEatenAt(now, new Date(2026, 11, 1, 9, 0))).toBeNull();
+    expect(resolveEatenAt(now, new Date(NaN))).toBeNull();
+  });
+});
+
+describe('saveMeal avec extras', () => {
+  it('enregistre recette, humeur, contexte (≤ 140) et heure corrigée', async () => {
+    const deps = await makeTestDeps(undefined, new Date(2026, 11, 3, 10, 0));
+    const w = new Date(2026, 11, 2, 23, 0);
+    const m = await saveMeal(deps, 'pâtes', null, { recipeId: 'porridge', mood: 'Fatigue', context: 'x'.repeat(200), eatenAt: w });
+    expect(m).toMatchObject({ recipeId: 'porridge', mood: 'Fatigue', dayKey: '2026-12-02', eatenAt: w.toISOString() });
+    expect(m.context!.length).toBe(140);
+  });
+  it('humeur inconnue ignorée ; sans extras, aucun champ en plus', async () => {
+    const deps = await makeTestDeps();
+    const m = await saveMeal(deps, 'pain', null, { mood: 'x' as any });
+    expect('mood' in m).toBe(false);
+    const n = await saveMeal(deps, 'pain', null);
+    expect(Object.keys(n).sort()).toEqual(['createdAt', 'dayKey', 'id', 'kcalMax', 'kcalMin', 'text']);
+  });
+  it('heure future : erreur, rien d\'écrit', async () => {
+    const deps = await makeTestDeps(undefined, new Date(2026, 11, 3, 10, 0));
+    await expect(saveMeal(deps, 'pain', null, { eatenAt: new Date(2026, 11, 3, 20, 0) })).rejects.toThrow('eaten-at');
+    expect(await deps.db.listMeals('2026-12-03', '2026-12-03')).toEqual([]);
   });
 });

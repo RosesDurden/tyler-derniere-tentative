@@ -180,4 +180,67 @@ describe('MealsComponent', () => {
       expect(root.querySelector('#barcode-input')).toBeNull();
     });
   });
+
+  describe('observation', () => {
+    const start = async (deps: any) => { await deps.db.saveSettings({ observationStart: '2026-12-01', observationEnd: null }); };
+
+    it("hors observation : ni humeur, ni contexte, ni heure", async () => {
+      const { root } = await setup(async () => '');
+      expect(root.querySelector('.mood-choice')).toBeNull();
+      expect(root.querySelector('#meal-context')).toBeNull();
+      expect(root.querySelector('#meal-time')).toBeNull();
+    });
+
+    it("pendant l'observation : humeur, contexte et heure facultatifs, enregistrés avec le repas", async () => {
+      const deps = await makeTestDeps(async () => '');
+      await start(deps);
+      TestBed.configureTestingModule({ imports: [MealsComponent], providers: [{ provide: DEPS, useValue: deps }] });
+      const fixture = TestBed.createComponent(MealsComponent);
+      const flush = async () => { await fixture.whenStable(); await new Promise(r => setTimeout(r, 40)); await fixture.whenStable(); };
+      await flush();
+      const root = fixture.nativeElement as HTMLElement;
+      const click = async (sel: string) => { root.querySelector<HTMLElement>(sel)!.click(); await flush(); };
+      type(root.querySelector<HTMLTextAreaElement>('#meal-text')!, 'pâtes'); await flush();
+      await click('.mood-choice[data-mood="Tension"]');
+      expect(root.querySelector('.mood-choice[data-mood="Tension"]')!.getAttribute('aria-pressed')).toBe('true');
+      type(root.querySelector<HTMLInputElement>('#meal-context')!, 'après la réunion'); await flush();
+      type(root.querySelector<HTMLInputElement>('#meal-time')!, '20:30'); await flush();
+      await click('#no-numbers');
+      const m = (await deps.db.listMeals('2026-12-01', '2026-12-01'))[0];
+      expect(m).toMatchObject({ text: 'pâtes', mood: 'Tension', context: 'après la réunion' });
+      expect(new Date(m.eatenAt!).getHours()).toBe(20);
+      expect(new Date(m.eatenAt!).getMinutes()).toBe(30);
+    });
+
+    it("heure dans le futur : message calme, rien d'enregistré", async () => {
+      const deps = await makeTestDeps(async () => '');
+      await start(deps);
+      TestBed.configureTestingModule({ imports: [MealsComponent], providers: [{ provide: DEPS, useValue: deps }] });
+      const fixture = TestBed.createComponent(MealsComponent);
+      const flush = async () => { await fixture.whenStable(); await new Promise(r => setTimeout(r, 40)); await fixture.whenStable(); };
+      await flush();
+      const root = fixture.nativeElement as HTMLElement;
+      type(root.querySelector<HTMLTextAreaElement>('#meal-text')!, 'pâtes'); await flush();
+      type(root.querySelector<HTMLInputElement>('#meal-time')!, '23:59'); await flush();
+      root.querySelector<HTMLElement>('#no-numbers')!.click(); await flush();
+      expect(root.querySelector('#time-hint')!.textContent).toMatch(/heure/);
+      expect(await deps.db.listMeals('2026-12-01', '2026-12-01')).toEqual([]);
+    });
+
+    it("dans le détail d'un repas, humeur et contexte se modifient", async () => {
+      const deps = await makeTestDeps(async () => '');
+      await start(deps);
+      await deps.db.addMeal({ id: 'm1', dayKey: '2026-12-01', createdAt: '2026-12-01T12:00:00.000Z', text: 'riz', kcalMin: null, kcalMax: null });
+      TestBed.configureTestingModule({ imports: [MealsComponent], providers: [{ provide: DEPS, useValue: deps }] });
+      const fixture = TestBed.createComponent(MealsComponent);
+      const flush = async () => { await fixture.whenStable(); await new Promise(r => setTimeout(r, 40)); await fixture.whenStable(); };
+      await flush();
+      const root = fixture.nativeElement as HTMLElement;
+      root.querySelector<HTMLElement>('.meal-item')!.click(); await flush();
+      root.querySelector<HTMLElement>('.edit-mood[data-mood="Joie"]')!.click(); await flush();
+      type(root.querySelector<HTMLInputElement>('#edit-context')!, 'avec des amis'); await flush();
+      root.querySelector<HTMLElement>('#save-edit')!.click(); await flush();
+      expect((await deps.db.listMeals('2026-12-01', '2026-12-01'))[0]).toMatchObject({ mood: 'Joie', context: 'avec des amis', text: 'riz' });
+    });
+  });
 });
