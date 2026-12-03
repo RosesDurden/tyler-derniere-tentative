@@ -10,8 +10,8 @@ const FAIL_HINTS: Record<string, string> = {
   'network': "Pas de connexion pour l'instant.",
   'rate': 'Le service est très sollicité, réessaie dans un moment.',
   'server': 'Le service ne répond pas pour l\'instant.',
-  'bad-response': "La réponse n'était pas exploitable.",
-  'invalid': "La réponse n'était pas exploitable.",
+  'bad-response': "Le service a refusé la demande (code inattendu).",
+  'invalid': "La réponse n'a pas pu être lue comme un nombre.",
 };
 
 type Stage = 'idle' | 'proposal' | 'failed' | 'manual';

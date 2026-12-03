@@ -99,7 +99,7 @@ describe('MealsComponent', () => {
   });
 
   it.each([
-    ['no-key', /Réglages/], ['auth', /Réglages/], ['network', /connexion/], ['rate', /sollicité/], ['server', /ne répond pas/], ['bad-response', /pas exploitable/],
+    ['no-key', /Réglages/], ['auth', /Réglages/], ['network', /connexion/], ['rate', /sollicité/], ['server', /ne répond pas/], ['bad-response', /refusé la demande/],
   ])("échec « %s » : une raison calme sous le message, sans reproche", async (kind, expected) => {
     const { root, click } = await setup(async () => { throw new AiError(kind as any); });
     type(root.querySelector<HTMLTextAreaElement>('#meal-text')!, 'Un cookie aux pépites de chocolat');
@@ -113,7 +113,7 @@ describe('MealsComponent', () => {
     const { root, click } = await setup(async () => 'Je ne sais pas.');
     type(root.querySelector<HTMLTextAreaElement>('#meal-text')!, 'cookie');
     await click('#estimate');
-    expect(root.querySelector('#fail-hint')!.textContent).toMatch(/pas exploitable/);
+    expect(root.querySelector('#fail-hint')!.textContent).toMatch(/lue comme un nombre/);
   });
 
   it('estimation absurde : même chose, aucun chiffre faux enregistré', async () => {

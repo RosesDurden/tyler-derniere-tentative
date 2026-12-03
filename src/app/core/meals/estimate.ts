@@ -15,7 +15,8 @@ export function parseEstimate(raw: string): MealEstimate | null {
   if (!m) return null;
   try {
     const o = JSON.parse(m[0]);
-    const { kcalMin, kcalMax } = o ?? {};
+    const toInt = (v: unknown) => (typeof v === 'number' || (typeof v === 'string' && v.trim() !== '') ? Math.round(Number(v)) : NaN);
+    const kcalMin = toInt(o?.kcalMin), kcalMax = toInt(o?.kcalMax);
     if (!Number.isInteger(kcalMin) || !Number.isInteger(kcalMax)) return null;
     if (kcalMin <= 0 || kcalMin > kcalMax || kcalMax > 6000) return null;
     return { kcalMin, kcalMax };
@@ -36,7 +37,7 @@ export function parseManualKcal(input: string): number | null {
 export async function estimateMeal(deps: Deps, text: string): Promise<EstimateResult> {
   if (!text.trim()) return { ok: false, reason: 'invalid' };
   try {
-    const raw = await deps.ask({ model: MODEL_LIGHT, system: SYSTEM, messages: [{ role: 'user', content: text }], maxTokens: 100 });
+    const raw = await deps.ask({ model: MODEL_LIGHT, system: SYSTEM, messages: [{ role: 'user', content: text }], maxTokens: 400 });
     const estimate = parseEstimate(raw);
     return estimate ? { ok: true, estimate } : { ok: false, reason: 'invalid' };
   } catch (e) {

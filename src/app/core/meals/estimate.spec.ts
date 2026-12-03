@@ -3,6 +3,10 @@ import { parseEstimate, estimateMeal, saveMeal, parseManualKcal } from './estima
 import { AiError } from '../ai/client';
 
 describe('parseEstimate', () => {
+  it('tolère décimaux, nombres en texte et texte autour', () => {
+    expect(parseEstimate('Voici : {"kcalMin": 450.4, "kcalMax": "600"} voilà')).toEqual({ kcalMin: 450, kcalMax: 600 });
+  });
+
   it('lit une estimation valide, avec ou sans bloc de code', () => {
     expect(parseEstimate('{"kcalMin":450,"kcalMax":600}')).toEqual({ kcalMin: 450, kcalMax: 600 });
     expect(parseEstimate('```json\n{"kcalMin":450,"kcalMax":600}\n```')).toEqual({ kcalMin: 450, kcalMax: 600 });
@@ -11,7 +15,7 @@ describe('parseEstimate', () => {
   it('rejette tout le reste', () => {
     for (const bad of ['', 'je ne sais pas', '{"kcalMin":-5,"kcalMax":100}', '{"kcalMin":600,"kcalMax":450}',
       '{"kcalMin":0,"kcalMax":0}', '{"kcalMin":100,"kcalMax":50000}', '{"kcalMin":"abc","kcalMax":1}',
-      '{"kcalMin":1.5,"kcalMax":2}', '{"kcalMin":100}', '[1,2]', '{"kcalMin":null,"kcalMax":null}'])
+      '{"kcalMin":100}', '[1,2]', '{"kcalMin":null,"kcalMax":null}'])
       expect(parseEstimate(bad)).toBeNull();
   });
 });
