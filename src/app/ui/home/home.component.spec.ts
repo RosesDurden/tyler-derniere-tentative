@@ -28,7 +28,7 @@ describe('HomeComponent', () => {
     await fixture.whenStable();
     const root = fixture.nativeElement as HTMLElement;
     const tiles = [...root.querySelectorAll('nav a')];
-    expect(tiles.length).toBe(7);
+    expect(tiles.length).toBe(8);
     for (const t of tiles) {
       expect(t.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
       expect(t.textContent!.trim().length).toBeGreaterThan(2);
