@@ -43,9 +43,37 @@ describe('ObservationComponent', () => {
     const { root, click } = await setup();
     await click('#obs-start');
     await click('#obs-stop');
+    await click('#obs-confirm');
     expect(root.querySelector('#obs-restart')).not.toBeNull();
     await click('#obs-report');
     expect(root.querySelector('#report')!.textContent).toContain('Rien de noté sur cette période');
+  });
+  it("la révocation du fichier d'export est différée (iOS)", async () => {
+    const { deps, click } = await setup();
+    await click('#obs-start');
+    let revoked = 0;
+    (URL as any).createObjectURL = () => 'blob:x';
+    (URL as any).revokeObjectURL = () => { revoked++; };
+    const orig = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = function () {};
+    await click('#obs-report');
+    await click('#obs-export');
+    HTMLAnchorElement.prototype.click = orig;
+    expect(revoked).toBe(0);
+    void deps;
+  });
+  it("arrêter et recommencer demandent une confirmation", async () => {
+    const { root, click } = await setup();
+    await click('#obs-start');
+    await click('#obs-stop');
+    expect(root.querySelector('#obs-restart')).toBeNull();
+    expect(root.querySelector('#obs-stop')).not.toBeNull();
+    await click('#obs-confirm');
+    expect(root.querySelector('#obs-restart')).not.toBeNull();
+    await click('#obs-restart');
+    expect(root.querySelector('#obs-restart')).not.toBeNull();
+    await click('#obs-confirm');
+    expect(root.textContent).toContain('Jour 1 sur 14');
   });
   it("le bilan contient les sections attendues et l'export est un fichier .md sans clés", async () => {
     const { deps, root, click } = await setup();

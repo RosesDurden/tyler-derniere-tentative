@@ -39,7 +39,8 @@ type Stage = 'idle' | 'proposal' | 'failed' | 'manual' | 'scan' | 'product';
           <input id="meal-context" aria-label="Un mot de contexte (facultatif)" type="text" maxlength="140" placeholder="Un mot de contexte, si tu veux"
                  [value]="context()" (input)="context.set($any($event.target).value)" />
           <input id="meal-time" aria-label="Heure du repas (facultatif)" type="time" [value]="time()" (input)="time.set($any($event.target).value)" />
-          @if (timeHint()) { <p id="time-hint" role="status" class="note">Cette heure n'est pas possible (dans le futur ou trop ancienne).</p> }
+          <button id="meal-yesterday" type="button" class="mood-choice" [attr.aria-pressed]="yesterday()" (click)="yesterday.set(!yesterday())">Hier</button>
+          @if (timeHint()) { <p id="time-hint" role="status" class="note">Cette heure n'est pas encore passée, ou date de plus de deux jours. Si c'était hier, touche « Hier ».</p> }
         </section>
       }
       @if (stage() === 'idle') {
@@ -159,11 +160,13 @@ export class MealsComponent implements OnInit, OnDestroy {
   }
 
   /** « HH:MM » → date. Après minuit mais avant 4 h, une heure du soir veut dire la veille. */
+  yesterday = signal(false);
   private parseTime(hhmm: string): Date | undefined {
     if (!hhmm) return undefined;
     const [h, m] = hhmm.split(':').map(Number);
     const now = this.deps.now();
     const d = new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m);
+    if (this.yesterday()) { d.setDate(d.getDate() - 1); return d; }
     if (d.getTime() > now.getTime() && now.getHours() < 4) d.setDate(d.getDate() - 1);
     return d;
   }
@@ -252,7 +255,7 @@ export class MealsComponent implements OnInit, OnDestroy {
   }
 
   private reset(box: HTMLTextAreaElement) {
-    this.mood.set(null); this.context.set(''); this.time.set(''); this.timeHint.set(false);
+    this.mood.set(null); this.context.set(''); this.time.set(''); this.yesterday.set(false); this.timeHint.set(false);
     this.text.set(''); box.value = ''; this.manual.set(''); this.manualError.set(false);
     this.proposal.set(null); this.stage.set('idle');
   }

@@ -229,6 +229,39 @@ describe('MealsComponent', () => {
       expect(await deps.db.listMeals('2026-12-01', '2026-12-01')).toEqual([]);
     });
 
+    it("« Hier » permet de noter un repas de la veille au soir, et le message n'emploie pas « trop »", async () => {
+      const deps = await makeTestDeps(async () => '');
+      await start(deps);
+      TestBed.configureTestingModule({ imports: [MealsComponent], providers: [{ provide: DEPS, useValue: deps }] });
+      const fixture = TestBed.createComponent(MealsComponent);
+      const flush = async () => { await fixture.whenStable(); await new Promise(r => setTimeout(r, 40)); await fixture.whenStable(); };
+      await flush();
+      const root = fixture.nativeElement as HTMLElement;
+      type(root.querySelector<HTMLTextAreaElement>('#meal-text')!, 'pâtes'); await flush();
+      type(root.querySelector<HTMLInputElement>('#meal-time')!, '23:30'); await flush();
+      root.querySelector<HTMLElement>('#meal-yesterday')!.click(); await flush();
+      root.querySelector<HTMLElement>('#estimate')!.click(); await flush();
+      root.querySelector<HTMLElement>('#no-numbers')!.click(); await flush();
+      expect(root.querySelector('#time-hint')).toBeNull();
+      expect((await deps.db.listMeals('2026-11-30', '2026-11-30')).length).toBe(1);
+    });
+    it("message d'heure impossible : sans « trop », et il propose « Hier »", async () => {
+      const deps = await makeTestDeps(async () => '');
+      await start(deps);
+      TestBed.configureTestingModule({ imports: [MealsComponent], providers: [{ provide: DEPS, useValue: deps }] });
+      const fixture = TestBed.createComponent(MealsComponent);
+      const flush = async () => { await fixture.whenStable(); await new Promise(r => setTimeout(r, 40)); await fixture.whenStable(); };
+      await flush();
+      const root = fixture.nativeElement as HTMLElement;
+      type(root.querySelector<HTMLTextAreaElement>('#meal-text')!, 'pâtes'); await flush();
+      type(root.querySelector<HTMLInputElement>('#meal-time')!, '23:59'); await flush();
+      root.querySelector<HTMLElement>('#estimate')!.click(); await flush();
+      root.querySelector<HTMLElement>('#no-numbers')!.click(); await flush();
+      const msg = root.querySelector('#time-hint')!.textContent!;
+      expect(msg).not.toMatch(/\btrop\b/i);
+      expect(msg).toContain('Hier');
+    });
+
     it("dans le détail d'un repas, humeur et contexte se modifient", async () => {
       const deps = await makeTestDeps(async () => '');
       await start(deps);

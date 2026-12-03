@@ -20,16 +20,23 @@ import { buildReport, reportToMarkdown } from '../../core/observation/report';
           <p class="note">Tu peux arrêter quand tu veux. Rien n'est obligatoire.</p>
           <div class="row">
             <button id="obs-report" type="button" (click)="show()">Voir le bilan</button>
-            <button id="obs-stop" type="button" class="quiet" (click)="stop()">Arrêter</button>
+            <button id="obs-stop" type="button" class="quiet" (click)="ask('stop')">Arrêter</button>
           </div>
         }
         @case ('finished') {
           <p id="obs-done">Observation terminée.</p>
           <div class="row">
             <button id="obs-report" type="button" (click)="show()">Voir le bilan</button>
-            <button id="obs-restart" type="button" class="quiet" (click)="start()">Recommencer</button>
+            <button id="obs-restart" type="button" class="quiet" (click)="ask('restart')">Recommencer</button>
           </div>
         }
+      }
+      @if (pending()) {
+        <div id="obs-confirm-box" role="alert" class="note">
+          <p>{{ pending() === 'stop' ? "Arrêter maintenant ? La période s'arrête aujourd'hui ; le bilan reste disponible." : "Recommencer ? La période actuelle ne sera plus accessible ensuite. Tu peux d'abord exporter son bilan." }}</p>
+          <button id="obs-confirm" type="button" (click)="confirm()">Oui</button>
+          <button id="obs-cancel" type="button" class="quiet" (click)="pending.set(null)">Non, garder</button>
+        </div>
       }
       @if (report()) {
         <pre id="report" class="report">{{ report() }}</pre>
@@ -45,6 +52,7 @@ export class ObservationComponent implements OnInit {
   state = signal<ObsState>({ state: 'none' });
   day = signal(0);
   report = signal('');
+  pending = signal<'stop' | 'restart' | null>(null);
 
   async ngOnInit() { await this.refresh(); }
   private async refresh() {
@@ -53,6 +61,11 @@ export class ObservationComponent implements OnInit {
     if (s.state === 'active') this.day.set(s.day);
   }
   async start() { await startObservation(this.deps); this.report.set(''); await this.refresh(); }
+  ask(what: 'stop' | 'restart') { this.pending.set(what); }
+  async confirm() {
+    const what = this.pending(); this.pending.set(null);
+    if (what === 'stop') await this.stop(); else if (what === 'restart') await this.start();
+  }
   async stop() { await stopObservation(this.deps); await this.refresh(); }
   private period() { const s = this.state(); return s.state === 'none' ? null : { start: s.start, end: s.end }; }
   async show() {
@@ -66,6 +79,6 @@ export class ObservationComponent implements OnInit {
     const a = document.createElement('a');
     a.href = url; a.download = `observation-${p.start}-${p.end}.md`;
     a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
   }
 }
