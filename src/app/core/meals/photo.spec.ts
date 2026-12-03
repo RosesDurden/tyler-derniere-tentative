@@ -22,9 +22,9 @@ describe('photo', () => {
   });
   it("foodsToText : cochés tels quels, non cochés remplacés par la correction, sinon ignorés ; ajouts à la fin", () => {
     const items = [
-      { name: 'pâtes', ok: true, fix: '' },
-      { name: 'riz', ok: false, fix: 'quinoa' },
-      { name: 'sauce', ok: false, fix: '  ' },
+      { name: 'pâtes', ok: true, fix: '', qty: 1 },
+      { name: 'riz', ok: false, fix: 'quinoa', qty: 1 },
+      { name: 'sauce', ok: false, fix: '  ', qty: 1 },
     ];
     expect(foodsToText(items, 'salade, pain')).toBe('pâtes, quinoa, salade, pain');
     expect(foodsToText([], '')).toBe('');
@@ -35,5 +35,14 @@ describe('photo', () => {
     const sys: string = (deps.ask as any).mock.calls[0][0].system;
     expect(sys).toMatch(/aliments/);
     expect(sys).not.toMatch(/calor|kcal|trop|sain/i);
+  });
+  it("plusieurs exemplaires : « 3 × tortilla » ; quantité bornée entre 1 et 20 ; un élément ignoré reste ignoré", () => {
+    const items = [
+      { name: 'tortilla', ok: true, fix: '', qty: 3 },
+      { name: 'sauce', ok: false, fix: '', qty: 5 },
+      { name: 'pomme', ok: true, fix: '', qty: 99 },
+      { name: 'pain', ok: true, fix: '', qty: 0 },
+    ];
+    expect(foodsToText(items, '')).toBe('3 × tortilla, 20 × pomme, pain');
   });
 });

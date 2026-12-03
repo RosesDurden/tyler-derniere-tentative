@@ -311,6 +311,17 @@ describe('MealsComponent', () => {
       expect(root.querySelector<HTMLTextAreaElement>('#meal-text')!.value).toBe('pâtes, quinoa, pain');
       expect(root.querySelector('#estimate')).not.toBeNull();
     });
+    it("on choisit le nombre d'exemplaires d'un aliment : « 3 × pâtes »", async () => {
+      const { root, pick, click, flush } = await setupPhoto('{"aliments":["pâtes"]}');
+      await pick();
+      root.querySelector<HTMLInputElement>('.food-check')!.click(); await flush();
+      await click('.qty-more'); await click('.qty-more');
+      expect(root.querySelector('.food-qty')!.textContent!.trim()).toBe('3');
+      await click('.qty-less');
+      await click('.qty-more');
+      await click('#photo-use');
+      expect(root.querySelector<HTMLTextAreaElement>('#meal-text')!.value).toBe('3 × pâtes');
+    });
     it("deux entrées : prendre une photo (appareil) ou en choisir une dans la photothèque", async () => {
       const { root, flush } = await setupPhoto('{"aliments":["riz"]}');
       expect(root.querySelector('#photo-file')!.getAttribute('capture')).toBe('environment');

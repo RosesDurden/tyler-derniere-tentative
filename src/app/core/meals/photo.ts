@@ -6,7 +6,9 @@ const SYSTEM =
   'sans commentaire. Réponds UNIQUEMENT par un JSON de la forme {"aliments":["…","…"]}. Si tu ne reconnais rien, {"aliments":[]}.';
 
 export type FoodsResult = { ok: true; foods: string[] } | { ok: false; reason: AiErrorKind | 'invalid' };
-export interface FoodItem { name: string; ok: boolean; fix: string }
+export interface FoodItem { name: string; ok: boolean; fix: string; qty: number }
+export const MAX_QTY = 20;
+export const clampQty = (n: number) => Math.min(MAX_QTY, Math.max(1, Math.round(Number.isFinite(n) ? n : 1)));
 
 export function parseFoods(raw: string): string[] | null {
   const m = raw.match(/\{[\s\S]*\}/);
@@ -35,9 +37,12 @@ export async function identifyFoods(deps: Deps, jpegBase64: string): Promise<Foo
   }
 }
 
-/** Coché = bien reconnu ; sinon la correction tapée remplace ; sinon l'élément est laissé de côté. */
+/** Coché = bien reconnu ; sinon la correction tapée remplace ; sinon l'élément est laissé de côté. Plusieurs : « 3 × tortilla ». */
 export function foodsToText(items: FoodItem[], extra: string): string {
-  const parts = items.map(i => (i.ok ? i.name : i.fix.trim())).filter(Boolean);
+  const parts = items
+    .map(i => ({ label: i.ok ? i.name : i.fix.trim(), qty: clampQty(i.qty) }))
+    .filter(i => i.label)
+    .map(i => (i.qty > 1 ? `${i.qty} × ${i.label}` : i.label));
   const more = extra.trim();
   return [...parts, ...(more ? [more] : [])].join(', ');
 }

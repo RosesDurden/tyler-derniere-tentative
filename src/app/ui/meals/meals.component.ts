@@ -2,7 +2,7 @@ import { Component, OnDestroy, OnInit, computed, inject, signal, viewChild, Elem
 import { DEPS } from '../../core/deps';
 import { estimateMeal, saveMeal, parseManualKcal, MealEstimate } from '../../core/meals/estimate';
 import { awardForMeal } from '../../core/xp/xp';
-import { FoodItem, fileToJpegBase64, foodsToText, identifyFoods } from '../../core/meals/photo';
+import { FoodItem, clampQty, fileToJpegBase64, foodsToText, identifyFoods } from '../../core/meals/photo';
 import { isBarcode, kcalForGrams, lookupBarcode, Product } from '../../core/meals/barcode';
 import { startScan } from '../../core/meals/scanner';
 import { dayKey } from '../../core/dates';
@@ -64,6 +64,11 @@ type Stage = 'idle' | 'proposal' | 'failed' | 'manual' | 'scan' | 'product' | 'p
           @for (f of foods(); track $index) {
             <div class="food-row">
               <label><input type="checkbox" class="food-check" [checked]="f.ok" (change)="setFood($index, { ok: $any($event.target).checked })" /> {{ f.name }}</label>
+              <span class="qty" role="group" [attr.aria-label]="'Nombre de ' + f.name">
+                <button type="button" class="qty-less" aria-label="Un de moins" [disabled]="f.qty <= 1" (click)="setFood($index, { qty: clampQty(f.qty - 1) })">−</button>
+                <span class="food-qty" aria-live="polite">{{ f.qty }}</span>
+                <button type="button" class="qty-more" aria-label="Un de plus" (click)="setFood($index, { qty: clampQty(f.qty + 1) })">+</button>
+              </span>
               @if (!f.ok) { <input class="food-fix" type="text" aria-label="Ce que c'est vraiment" placeholder="Ce que c'est" [value]="f.fix" (input)="setFood($index, { fix: $any($event.target).value })" /> }
             </div>
           }
@@ -186,6 +191,7 @@ export class MealsComponent implements OnInit, OnDestroy {
 
   /** « HH:MM » → date. Après minuit mais avant 4 h, une heure du soir veut dire la veille. */
   yesterday = signal(false);
+  clampQty = clampQty;
   foods = signal<FoodItem[]>([]);
   extraFood = signal('');
   photoHint = signal('');
@@ -198,7 +204,7 @@ export class MealsComponent implements OnInit, OnDestroy {
     let r;
     try { r = await identifyFoods(this.deps, await this.readPhoto(file)); } catch { r = { ok: false as const, reason: 'invalid' as const }; }
     if (r.ok && r.foods.length) {
-      this.foods.set(r.foods.map(name => ({ name, ok: false, fix: '' }))); this.extraFood.set(''); this.stage.set('photo');
+      this.foods.set(r.foods.map(name => ({ name, ok: false, fix: '', qty: 1 }))); this.extraFood.set(''); this.stage.set('photo');
     } else {
       this.photoHint.set(r.ok ? "Je n'ai rien reconnu sur la photo." : (r.reason === 'invalid' ? "Je n'ai pas pu lire la réponse pour cette photo." : (FAIL_HINTS[r.reason] ?? FAIL_HINTS['invalid'])));
       this.stage.set('photo-fail');

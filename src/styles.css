@@ -190,3 +190,7 @@ progress::-moz-progress-bar { background: linear-gradient(90deg, var(--calm), va
 
 /* Observation */
 .report { white-space: pre-wrap; word-break: break-word; font: inherit; font-size: .95rem; background: var(--surface, rgba(255,255,255,.04)); padding: .75rem; border-radius: 12px; }
+
+.qty { display: inline-flex; align-items: center; gap: .5rem; margin-left: .5rem; }
+.qty button { min-width: 2.25rem; }
+.food-qty { min-width: 1.5rem; text-align: center; }
