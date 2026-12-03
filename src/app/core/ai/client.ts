@@ -1,10 +1,14 @@
 export const MODEL_COACH = 'claude-sonnet-5-5';
 export const MODEL_LIGHT = 'claude-haiku-5-5';
 
+export type AiBlock =
+  | { type: 'text'; text: string }
+  | { type: 'image'; source: { type: 'base64'; media_type: 'image/jpeg'; data: string } };
+
 export interface AiRequest {
   model: string;
   system: string;
-  messages: { role: 'user' | 'assistant'; content: string }[];
+  messages: { role: 'user' | 'assistant'; content: string | AiBlock[] }[];
   maxTokens: number;
 }
 export type AiErrorKind = 'no-key' | 'auth' | 'network' | 'rate' | 'server' | 'bad-response';

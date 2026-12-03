@@ -105,3 +105,6 @@ Chaque tenue est aussi dessinée à plat, dans l'appli (formes simples et couleu
 ## Observation (`#/observation`)
 Une période de 14 jours que tu lances et arrêtes toi-même. Pendant ce temps, noter un repas peut s'accompagner, si tu veux, d'une humeur, d'un mot de contexte et de l'heure réelle (jusqu'à 48 h en arrière, jamais dans le futur). Un bilan sur demande décrit ce qui a été noté : repas jour par jour, intervalles entre repas d'une même journée, soirées où tu as écrit au coach, entraînements notés dans l'appli, repères protéines approximatifs, totaux estimés des jours passés seulement.
 Il ne fait pas : de verdict, d'objectif, de total du jour en cours, de suggestion de retirer ou remplacer un repas. Texte local, sans IA ni réseau. L'export est un fichier Markdown (`observation-<début>-<fin>.md`) à montrer à un·e diététicien·ne ou à un médecin ; il ne contient ni clé API ni conversation.
+
+## Photo du plat (`#/repas`)
+Un bouton « Photo du plat » ouvre l'appareil photo ; la photo est réduite puis envoyée à Claude (ta clé API) pour lister les aliments reconnus. Tu coches ce qui est juste, tu écris ce qui ne l'est pas, et la liste remplit le texte du repas ; l'estimation habituelle suit. Facultatif. La photo n'est ni enregistrée, ni sauvegardée, ni exportée. Les quantités ne se voient pas sur une photo : la fourchette reste une estimation.

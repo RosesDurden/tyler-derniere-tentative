@@ -2,6 +2,7 @@ import { Component, OnDestroy, OnInit, computed, inject, signal, viewChild, Elem
 import { DEPS } from '../../core/deps';
 import { estimateMeal, saveMeal, parseManualKcal, MealEstimate } from '../../core/meals/estimate';
 import { awardForMeal } from '../../core/xp/xp';
+import { FoodItem, fileToJpegBase64, foodsToText, identifyFoods } from '../../core/meals/photo';
 import { isBarcode, kcalForGrams, lookupBarcode, Product } from '../../core/meals/barcode';
 import { startScan } from '../../core/meals/scanner';
 import { dayKey } from '../../core/dates';
@@ -18,7 +19,7 @@ const FAIL_HINTS: Record<string, string> = {
   'invalid': "La réponse n'a pas pu être lue comme un nombre.",
 };
 
-type Stage = 'idle' | 'proposal' | 'failed' | 'manual' | 'scan' | 'product';
+type Stage = 'idle' | 'proposal' | 'failed' | 'manual' | 'scan' | 'product' | 'photo' | 'photo-wait' | 'photo-fail';
 
 @Component({
   selector: 'app-meals',
@@ -46,6 +47,28 @@ type Stage = 'idle' | 'proposal' | 'failed' | 'manual' | 'scan' | 'product';
       @if (stage() === 'idle') {
         <button id="estimate" type="button" (click)="runEstimate()">Estimer</button>
         <button id="scan-open" type="button" (click)="openScan()">Scanner un code-barres</button>
+        <button id="photo-open" type="button" (click)="photoInput.click()">Photo du plat</button>
+      }
+      <input #photoInput id="photo-file" type="file" accept="image/*" capture="environment" hidden (change)="onPhoto($any($event.target))" />
+
+      @if (stage() === 'photo-wait') { <p id="photo-wait" role="status" class="note">Je regarde la photo…</p> }
+      @if (stage() === 'photo-fail') {
+        <p id="photo-fail" role="status" class="note">{{ photoHint() }} Tu peux écrire ce que c'est à la main.</p>
+        <button type="button" class="quiet" (click)="stage.set('idle')">D'accord</button>
+      }
+      @if (stage() === 'photo') {
+        <section id="photo-list">
+          <p>Coche ce qui est bien reconnu. Sinon, écris ce que c'est.</p>
+          @for (f of foods(); track $index) {
+            <div class="food-row">
+              <label><input type="checkbox" class="food-check" [checked]="f.ok" (change)="setFood($index, { ok: $any($event.target).checked })" /> {{ f.name }}</label>
+              @if (!f.ok) { <input class="food-fix" type="text" aria-label="Ce que c'est vraiment" placeholder="Ce que c'est" [value]="f.fix" (input)="setFood($index, { fix: $any($event.target).value })" /> }
+            </div>
+          }
+          <input id="food-extra" type="text" aria-label="Autre chose dans l'assiette" placeholder="Autre chose ?" [value]="extraFood()" (input)="extraFood.set($any($event.target).value)" />
+          <button id="photo-use" type="button" (click)="usePhoto(box)">Utiliser cette liste</button>
+          <button type="button" class="quiet" (click)="stage.set('idle')">Annuler</button>
+        </section>
       }
 
       @if (stage() === 'scan') {
@@ -161,6 +184,29 @@ export class MealsComponent implements OnInit, OnDestroy {
 
   /** « HH:MM » → date. Après minuit mais avant 4 h, une heure du soir veut dire la veille. */
   yesterday = signal(false);
+  foods = signal<FoodItem[]>([]);
+  extraFood = signal('');
+  photoHint = signal('');
+  /** Remplaçable dans les tests. */
+  readPhoto: (f: Blob) => Promise<string> = fileToJpegBase64;
+  async onPhoto(input: HTMLInputElement) {
+    const file = input.files?.[0]; input.value = '';
+    if (!file) return;
+    this.stage.set('photo-wait');
+    let r;
+    try { r = await identifyFoods(this.deps, await this.readPhoto(file)); } catch { r = { ok: false as const, reason: 'invalid' as const }; }
+    if (r.ok && r.foods.length) {
+      this.foods.set(r.foods.map(name => ({ name, ok: false, fix: '' }))); this.extraFood.set(''); this.stage.set('photo');
+    } else {
+      this.photoHint.set(r.ok ? "Je n'ai rien reconnu sur la photo." : (r.reason === 'invalid' ? "Je n'ai pas pu lire la réponse pour cette photo." : (FAIL_HINTS[r.reason] ?? FAIL_HINTS['invalid'])));
+      this.stage.set('photo-fail');
+    }
+  }
+  setFood(i: number, patch: Partial<FoodItem>) { this.foods.update(l => l.map((f, k) => (k === i ? { ...f, ...patch } : f))); }
+  usePhoto(box: HTMLTextAreaElement) {
+    const t = foodsToText(this.foods(), this.extraFood());
+    this.text.set(t); box.value = t; this.stage.set('idle');
+  }
   private parseTime(hhmm: string): Date | undefined {
     if (!hhmm) return undefined;
     const [h, m] = hhmm.split(':').map(Number);

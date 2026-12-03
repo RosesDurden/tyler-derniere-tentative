@@ -40,4 +40,14 @@ describe('makeAsk', () => {
     const f = vi.fn().mockResolvedValue(new Response('pas du json', { status: 200 }));
     await expect(makeAsk(async () => 'k', f)(req)).rejects.toMatchObject({ kind: 'bad-response' });
   });
+  it('envoie une image en bloc base64 sans toucher au texte', async () => {
+    const f = vi.fn().mockResolvedValue(ok({ content: [{ type: 'text', text: 'ok' }] }));
+    const r: AiRequest = { ...req, messages: [{ role: 'user', content: [
+      { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: 'AAAA' } },
+      { type: 'text', text: 'Quoi ?' },
+    ] }] };
+    await makeAsk(async () => 'k', f)(r);
+    const body = JSON.parse(f.mock.calls[0][1].body);
+    expect(body.messages[0].content[0]).toEqual({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: 'AAAA' } });
+  });
 });

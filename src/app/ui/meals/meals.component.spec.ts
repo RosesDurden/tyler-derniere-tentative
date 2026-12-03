@@ -278,4 +278,50 @@ describe('MealsComponent', () => {
       expect((await deps.db.listMeals('2026-12-01', '2026-12-01'))[0]).toMatchObject({ mood: 'Joie', context: 'avec des amis', text: 'riz' });
     });
   });
+
+  describe('photo', () => {
+    async function setupPhoto(answer: string | (() => Promise<string>)) {
+      const deps = await makeTestDeps(async () => (typeof answer === 'string' ? answer : answer()));
+      TestBed.configureTestingModule({ imports: [MealsComponent], providers: [{ provide: DEPS, useValue: deps }] });
+      const fixture = TestBed.createComponent(MealsComponent);
+      (fixture.componentInstance as any).readPhoto = async () => 'AAAA';
+      const flush = async () => { await fixture.whenStable(); await new Promise(r => setTimeout(r, 40)); await fixture.whenStable(); };
+      await flush();
+      const root = fixture.nativeElement as HTMLElement;
+      const pick = async () => {
+        const input = root.querySelector<HTMLInputElement>('#photo-file')!;
+        Object.defineProperty(input, 'files', { value: [new File(['x'], 'p.jpg', { type: 'image/jpeg' })], configurable: true });
+        input.dispatchEvent(new Event('change')); await flush();
+      };
+      return { deps, root, flush, pick, click: async (sel: string) => { root.querySelector<HTMLElement>(sel)!.click(); await flush(); } };
+    }
+    it("propose une liste d'aliments, rien n'est coché d'office ; cocher + corriger remplit le texte", async () => {
+      const { root, pick, click, flush } = await setupPhoto('{"aliments":["pâtes","riz","sauce"]}');
+      expect(root.querySelector('#photo-open')).not.toBeNull();
+      await pick();
+      const checks = root.querySelectorAll<HTMLInputElement>('.food-check');
+      expect(checks.length).toBe(3);
+      expect([...checks].every(c => !c.checked)).toBe(true);
+      checks[0].click(); await flush();
+      const fix = root.querySelectorAll<HTMLInputElement>('.food-fix')[1];
+      fix.value = 'quinoa'; fix.dispatchEvent(new Event('input')); await flush();
+      const extra = root.querySelector<HTMLInputElement>('#food-extra')!;
+      extra.value = 'pain'; extra.dispatchEvent(new Event('input')); await flush();
+      await click('#photo-use');
+      expect(root.querySelector<HTMLTextAreaElement>('#meal-text')!.value).toBe('pâtes, quinoa, pain');
+      expect(root.querySelector('#estimate')).not.toBeNull();
+    });
+    it("échec du service : message calme, on peut écrire à la main", async () => {
+      const { root, pick } = await setupPhoto('bof');
+      await pick();
+      expect(root.querySelector('#photo-fail')).not.toBeNull();
+      expect(root.querySelector('#meal-text')).not.toBeNull();
+      expect(root.querySelector('#photo-fail')!.textContent).not.toMatch(/\btrop\b/i);
+    });
+    it("la photo n'est pas enregistrée : rien dans la base ni la sauvegarde", async () => {
+      const { deps, pick } = await setupPhoto('{"aliments":["pâtes"]}');
+      await pick();
+      expect(JSON.stringify(await deps.db.exportAll())).not.toContain('AAAA');
+    });
+  });
 });
