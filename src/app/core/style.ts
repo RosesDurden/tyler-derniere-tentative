@@ -41,3 +41,21 @@ export function shopLinks(query: string): { label: string; url: string }[] {
     { label: 'Vinted (occasion)', url: `https://www.vinted.fr/catalog?search_text=${q}` },
   ];
 }
+
+export type Kind = 'top' | 'bottom' | 'jacket' | 'shoes' | 'watch' | 'sock';
+const COLORS: [RegExp, string][] = [
+  [/bleu marine/, '#1f2d4d'], [/bleu ciel/, '#9cc3e6'], [/anthracite/, '#3d4046'], [/noir|sombre/, '#1b1b1f'],
+  [/blanc/, '#f4f4f2'], [/beige/, '#cdb899'], [/marron/, '#6b4a2f'], [/brut/, '#2d3a55'], [/cuir/, '#4a3426'], [/gris/, '#8a8f98'], [/bleu/, '#4a6fa5'],
+];
+const DEFAULT_COLOR: Record<Kind, string> = { top: '#cfd6ee', bottom: '#5b6478', jacket: '#2c3550', shoes: '#eeeeee', watch: '#b8c0d4', sock: '#f4f4f2' };
+
+/** Dessin à plat : type de vêtement et couleur déduits du nom (formes simples, jamais un corps). */
+export function look(name: string): { kind: Kind; color: string } {
+  const n = name.toLowerCase();
+  const kind: Kind = /montre/.test(n) ? 'watch' : /chaussettes/.test(n) ? 'sock'
+    : /baskets|derbies|mocassins|bottines|chaussures/.test(n) ? 'shoes'
+    : /veste|blazer/.test(n) ? 'jacket'
+    : /pantalon|jean|chino|jogging/.test(n) ? 'bottom' : 'top';
+  const color = COLORS.find(([re]) => re.test(n))?.[1] ?? DEFAULT_COLOR[kind];
+  return { kind, color };
+}

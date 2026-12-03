@@ -81,3 +81,6 @@ Idées de pièces selon l'**occasion** et l'**ambiance**, jamais selon la morpho
 
 ## Images de tenues
 Écran Tenues, « Imaginer cette tenue » : image générée par OpenAI (`gpt-image-1`, qualité basse) avec **ta propre clé**, saisie dans Réglages (jamais dans le chat ; absente de l'export). Par défaut la tenue est posée à plat ; « Porté » montre une personne sans visage, cadrée du cou aux genoux, sans mise en avant du corps. L'image reste en mémoire, rien n'est enregistré ; ta photo n'est jamais utilisée. Quelques centimes par image. À tester avec une vraie clé (non testé d'ici).
+
+## Tenue à plat (gratuit)
+Chaque tenue est aussi dessinée à plat, dans l'appli (formes simples et couleurs déduites des pièces) : gratuit, hors ligne, sans personne. La génération d'image par clé reste facultative.

@@ -29,6 +29,17 @@ describe('TenuesComponent', () => {
     expect(root.textContent).toMatch(/Aucune mesure/);
   });
 
+  it('dessin à plat gratuit : une forme par pièce, sans personne, avec un nom accessible', async () => {
+    const { root, click } = await setup();
+    const n = () => root.querySelectorAll('#outfit-flat .flat-piece').length;
+    expect(n()).toBeGreaterThanOrEqual(3);
+    expect(root.querySelector('#outfit-flat')!.getAttribute('role')).toBe('img');
+    expect(root.querySelector('#outfit-flat')!.getAttribute('aria-label')).toMatch(/Tenue/);
+    await click('.occasion-choice[data-id="travail"]');
+    await click('.ambiance-choice[data-id="soigne"]');
+    expect(n()).toBe(5);
+  });
+
   it("sans clé d'images : un renvoi calme vers Réglages, aucun appel", async () => {
     const f = vi.fn(); vi.stubGlobal('fetch', f);
     const { root, click } = await setup();

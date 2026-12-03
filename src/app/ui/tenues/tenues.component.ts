@@ -1,7 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { DEPS } from '../../core/deps';
 import { ImageMode, buildImagePrompt, generateImage } from '../../core/image/generate';
-import { AMBIANCES, OCCASIONS, outfitFor, shopLinks } from '../../core/style';
+import { AMBIANCES, OCCASIONS, look, outfitFor, shopLinks } from '../../core/style';
 
 const IMAGE_HINTS: Record<string, string> = {
   'no-key': "Il faut d'abord ajouter une clé pour les images dans Réglages.",
@@ -33,6 +33,20 @@ const IMAGE_HINTS: Record<string, string> = {
       <section class="outfit">
         <h2 id="outfit-title">{{ outfit().title }}</h2>
         <p class="note">{{ outfit().note }}</p>
+        <svg id="outfit-flat" role="img" [attr.aria-label]="'Tenue à plat : ' + outfit().title" viewBox="0 0 200 270" class="flat">
+          @for (p of flat(); track p.model) {
+            <g class="flat-piece" [attr.data-kind]="p.kind" [attr.fill]="p.color" stroke="rgba(0,0,0,.35)" stroke-width="1.5" stroke-linejoin="round">
+              @switch (p.kind) {
+                @case ('jacket') { <path d="M54 14 L82 8 L90 22 L94 128 L54 128 L54 64 L44 78 L18 58 Z"/><path d="M146 14 L118 8 L110 22 L106 128 L146 128 L146 64 L156 78 L182 58 Z"/> }
+                @case ('top') { <path d="M62 20 L82 14 Q100 28 118 14 L138 20 L170 56 L148 70 L138 58 L138 118 L62 118 L62 58 L52 70 L30 56 Z"/> }
+                @case ('bottom') { <path d="M62 122 H138 L142 238 H108 L100 150 L92 238 H58 Z"/> }
+                @case ('shoes') { <path d="M40 246 q0 -10 14 -10 h26 q10 0 10 12 v6 h-50 z M110 248 q0 -12 10 -12 h26 q14 0 14 10 v8 h-50 z"/> }
+                @case ('watch') { <rect x="172" y="104" width="14" height="30" rx="4"/><circle cx="179" cy="119" r="9"/> }
+                @case ('sock') { <rect x="12" y="200" width="18" height="40" rx="6"/><rect x="34" y="200" width="18" height="40" rx="6"/> }
+              }
+            </g>
+          }
+        </svg>
         <ul>
           @for (p of outfit().pieces; track p.model) {
             <li>
@@ -64,6 +78,7 @@ const IMAGE_HINTS: Record<string, string> = {
 export class TenuesComponent {
   private deps = inject(DEPS);
   mode = signal<ImageMode>('plat');
+  flat = computed(() => this.outfit().pieces.map(p => ({ model: p.model, ...look(p.name) })).sort((x, y) => (x.kind === 'jacket' ? 1 : 0) - (y.kind === 'jacket' ? 1 : 0)));
   image = signal<string | null>(null);
   imageHint = signal('');
   busy = signal(false);

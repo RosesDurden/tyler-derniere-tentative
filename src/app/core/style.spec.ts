@@ -1,4 +1,4 @@
-import { OCCASIONS, AMBIANCES, outfitFor, shopLinks } from './style';
+import { OCCASIONS, AMBIANCES, outfitFor, shopLinks, look } from './style';
 
 const BANNED = /corps|ventre|poids|minc|gros|maigr|affin|silhouette|morpho|taille|flatt|cach|camoufl|valeur|calori|musclé|carrure|ép(au|)les larges/i;
 
@@ -26,5 +26,22 @@ describe('style', () => {
   });
   it('occasion inconnue : repli sur le quotidien sobre', () => {
     expect(outfitFor('x' as any, 'y' as any)).toEqual(outfitFor('quotidien', 'sobre'));
+  });
+});
+
+describe('look (dessin à plat)', () => {
+  it('type et couleur déduits du nom', () => {
+    expect(look('t-shirt noir uni')).toEqual({ kind: 'top', color: '#1b1b1f' });
+    expect(look('chino bleu marine')).toEqual({ kind: 'bottom', color: '#1f2d4d' });
+    expect(look('veste de costume sombre').kind).toBe('jacket');
+    expect(look('baskets blanches')).toEqual({ kind: 'shoes', color: '#f4f4f2' });
+    expect(look('montre simple').kind).toBe('watch');
+    expect(look('chaussettes douces').kind).toBe('sock');
+  });
+  it('toute pièce du catalogue a un type connu et une couleur valide', () => {
+    for (const o of OCCASIONS) for (const a of AMBIANCES) for (const p of outfitFor(o.id, a.id).pieces) {
+      expect(['top', 'bottom', 'jacket', 'shoes', 'watch', 'sock']).toContain(look(p.name).kind);
+      expect(look(p.name).color).toMatch(/^#[0-9a-f]{6}$/);
+    }
   });
 });

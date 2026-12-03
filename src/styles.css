@@ -166,3 +166,6 @@ progress::-moz-progress-bar { background: linear-gradient(90deg, var(--calm), va
 /* Image de tenue */
 #outfit-image { width: 100%; border-radius: 20px; margin: .75rem 0 .5rem; display: block; }
 .mode-choice[aria-pressed="true"] { outline: 2px solid var(--accent); }
+
+/* Tenue à plat */
+.flat { width: 100%; max-width: 260px; display: block; margin: .75rem auto; background: rgba(255,255,255,.04); border-radius: 20px; padding: .5rem; }
