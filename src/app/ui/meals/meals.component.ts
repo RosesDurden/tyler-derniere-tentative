@@ -1,3 +1,4 @@
+import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList, CdkDropListGroup } from '@angular/cdk/drag-drop';
 import { Component, OnDestroy, OnInit, computed, inject, signal, viewChild, ElementRef } from '@angular/core';
 import { DEPS } from '../../core/deps';
 import { estimateMeal, saveMeal, parseManualKcal, MealEstimate } from '../../core/meals/estimate';
@@ -7,6 +8,7 @@ import { isBarcode, kcalForGrams, lookupBarcode, Product } from '../../core/meal
 import { startScan } from '../../core/meals/scanner';
 import { addDaysKey, dayKey } from '../../core/dates';
 import { Meal, MOODS, Mood } from '../../core/types';
+import { DayRef, addForgotten, moveMeal, recentDays } from '../../core/meals/days';
 import { observationState } from '../../core/observation/period';
 
 const FAIL_HINTS: Record<string, string> = {
@@ -31,6 +33,7 @@ type Stage = 'idle' | 'proposal' | 'failed' | 'manual' | 'scan' | 'product' | 'p
 
 @Component({
   selector: 'app-meals',
+  imports: [CdkDropListGroup, CdkDropList, CdkDrag, CdkDragHandle],
   template: `
     <main class="screen meals">
       <a href="#/">← Accueil</a>
@@ -141,7 +144,7 @@ type Stage = 'idle' | 'proposal' | 'failed' | 'manual' | 'scan' | 'product' | 'p
           <p class="note">Des repas notés sans chiffres. Tu peux relancer l'estimation quand tu veux.</p>
           @for (m of pending(); track m.id) {
             <div class="pending-item">
-              <span>{{ m.text }} <small>({{ m.dayKey === today() ? "aujourd'hui" : m.dayKey }})</small></span>
+              <span>{{ m.text }} <small>({{ dayLabel(m.dayKey) }})</small></span>
               <button type="button" class="re-estimate" [attr.data-id]="m.id" [disabled]="reBusy() === m.id" (click)="reEstimate(m)">Estimer</button>
             </div>
             @if (reFail() === m.id) {
@@ -156,30 +159,56 @@ type Stage = 'idle' | 'proposal' | 'failed' | 'manual' | 'scan' | 'product' | 'p
         </section>
       }
 
-      <section id="meal-list">
-        <h2>Aujourd'hui</h2>
-        @for (m of meals(); track m.id) {
-          <button type="button" class="meal-item" (click)="toggle(m.id)">
-            {{ m.text }}
-            @if (open() === m.id) {
-              <small class="detail">{{ detail(m) }}</small>
-            }
-          </button>
-          @if (open() === m.id) {
-            @if (observing()) {
-              <div class="meal-edit">
-                <div class="chips" role="group" aria-label="Humeur de ce repas">
-                  @for (x of moods; track x) {
-                    <button type="button" class="edit-mood" [attr.data-mood]="x" [attr.aria-pressed]="editMood() === x" (click)="editMood.set(editMood() === x ? null : x)">{{ x }}</button>
-                  }
+      <section id="meal-list" cdkDropListGroup>
+        <p class="note">Glisse un repas par sa poignée vers un autre jour, ou utilise « Déplacer vers… ».</p>
+        @for (d of days(); track d.key) {
+          <section class="day" [attr.data-day]="d.key">
+            <h2>{{ d.label }}</h2>
+            <div cdkDropList class="day-list" [cdkDropListData]="d.key" [cdkDropListSortingDisabled]="true" (cdkDropListDropped)="onDrop($event)">
+              @for (m of d.meals; track m.id) {
+                <div cdkDrag [cdkDragData]="m" class="meal-row">
+                  <span cdkDragHandle class="grip" aria-label="Glisser vers un autre jour" role="img">⠿</span>
+                  <button type="button" class="meal-item" (click)="toggle(m.id)">
+                    {{ m.text }}
+                    @if (open() === m.id) {
+                      <small class="detail">{{ detail(m) }}</small>
+                    }
+                  </button>
                 </div>
-                <input id="edit-context" aria-label="Contexte de ce repas" type="text" maxlength="140" [value]="editContext()" (input)="editContext.set($any($event.target).value)" />
-                <button id="save-edit" type="button" (click)="saveEdit(m)">Enregistrer</button>
-              </div>
+                @if (open() === m.id) {
+                  @if (observing()) {
+                    <div class="meal-edit">
+                      <div class="chips" role="group" aria-label="Humeur de ce repas">
+                        @for (x of moods; track x) {
+                          <button type="button" class="edit-mood" [attr.data-mood]="x" [attr.aria-pressed]="editMood() === x" (click)="editMood.set(editMood() === x ? null : x)">{{ x }}</button>
+                        }
+                      </div>
+                      <input id="edit-context" aria-label="Contexte de ce repas" type="text" maxlength="140" [value]="editContext()" (input)="editContext.set($any($event.target).value)" />
+                      <button id="save-edit" type="button" (click)="saveEdit(m)">Enregistrer</button>
+                    </div>
+                  }
+                  <select id="move-day" aria-label="Déplacer vers un autre jour" (change)="moveTo(m, $any($event.target).value)">
+                    <option value="">Déplacer vers…</option>
+                    @for (o of days(); track o.key) { @if (o.key !== m.dayKey) { <option [value]="o.key">{{ o.label }}</option> } }
+                  </select>
+                  @if (m.kcalMin !== null) { <button type="button" class="re-estimate-again" (click)="reEstimate(m)">Estimer à nouveau</button> }
+                  <button type="button" class="delete-meal" (click)="remove(m.id)">Supprimer</button>
+                }
+              }
+              @if (!d.meals.length) { <p class="note empty-day">Rien de noté</p> }
+            </div>
+            @if (d.key !== today()) {
+              <button type="button" class="add-forgot quiet" [attr.data-day]="d.key" (click)="openForgot(d.key)">Ajouter un oubli</button>
+              @if (forgotDay() === d.key) {
+                <div class="forgot">
+                  <input id="forgot-text" aria-label="Ce que tu avais oublié de noter" type="text" placeholder="Ce que tu avais oublié"
+                         [value]="forgotText()" (input)="forgotText.set($any($event.target).value)" />
+                  <button id="forgot-save" type="button" (click)="saveForgot()">Ajouter</button>
+                  <button type="button" class="quiet" (click)="forgotDay.set(null)">Annuler</button>
+                </div>
+              }
             }
-            @if (m.kcalMin !== null) { <button type="button" class="re-estimate-again" (click)="reEstimate(m)">Estimer à nouveau</button> }
-            <button type="button" class="delete-meal" (click)="remove(m.id)">Supprimer</button>
-          }
+          </section>
         }
       </section>
     </main>
@@ -192,7 +221,9 @@ export class MealsComponent implements OnInit, OnDestroy {
   manualError = signal(false);
   stage = signal<Stage>('idle');
   proposal = signal<MealEstimate | null>(null);
-  meals = signal<Meal[]>([]);
+  days = signal<(DayRef & { meals: Meal[] })[]>([]);
+  forgotDay = signal<string | null>(null);
+  forgotText = signal('');
   open = signal<string | null>(null);
   waiting = signal(false);
   failReason = signal<string>('invalid');
@@ -318,8 +349,12 @@ export class MealsComponent implements OnInit, OnDestroy {
 
   private async refresh() {
     const today = dayKey(this.deps.now());
-    this.meals.set(await this.deps.db.listMeals(today, today));
-    this.pending.set((await this.deps.db.listMeals(addDaysKey(today, -6), today)).filter(m => m.kcalMin === null && !m.recipeId).sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
+    const refs = recentDays(this.deps.now());
+    const all = await this.deps.db.listMeals(addDaysKey(today, -6), today);
+    const at = (m: Meal) => m.eatenAt ?? m.createdAt;
+    // Les repas sans heure fiable (ajoutés après coup) viennent après les autres.
+    this.days.set(refs.map(r => ({ ...r, meals: all.filter(m => m.dayKey === r.key).sort((a, b) => Number(!!a.late) - Number(!!b.late) || at(a).localeCompare(at(b))) })));
+    this.pending.set(all.filter(m => m.kcalMin === null && !m.recipeId).sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
   }
 
   /** Si le texte change, la proposition ne le décrit plus : on repart de zéro. */
@@ -342,7 +377,7 @@ export class MealsComponent implements OnInit, OnDestroy {
 
   toggle(id: string) {
     this.open.update(o => (o === id ? null : id));
-    const m = this.meals().find(x => x.id === id);
+    const m = this.days().flatMap(d => d.meals).find(x => x.id === id);
     this.editMood.set(m?.mood ?? null);
     this.editContext.set(m?.context ?? '');
   }
@@ -353,6 +388,22 @@ export class MealsComponent implements OnInit, OnDestroy {
     const c = this.editContext().trim().slice(0, 140);
     if (c) next.context = c; else delete next.context;
     await this.deps.db.updateMeal(next);
+    await this.refresh();
+  }
+
+  async onDrop(e: CdkDragDrop<string, string, Meal>) {
+    if (e.previousContainer === e.container) return;
+    if (await moveMeal(this.deps, e.item.data, e.container.data)) { this.open.set(null); await this.refresh(); }
+  }
+  async moveTo(m: Meal, day: string) {
+    if (day && await moveMeal(this.deps, m, day)) { this.open.set(null); await this.refresh(); }
+  }
+  dayLabel(key: string) { return (this.days().find(d => d.key === key)?.label ?? key).toLowerCase(); }
+  openForgot(day: string) { this.forgotText.set(''); this.forgotDay.set(this.forgotDay() === day ? null : day); }
+  async saveForgot() {
+    const day = this.forgotDay();
+    if (!day || !(await addForgotten(this.deps, day, this.forgotText()))) return;
+    this.forgotDay.set(null); this.forgotText.set('');
     await this.refresh();
   }
 

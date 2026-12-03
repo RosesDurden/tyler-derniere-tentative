@@ -52,7 +52,8 @@ export function validateBackup(b: any): asserts b is Backup {
     if ((m.mood !== undefined && !(MOODS as readonly unknown[]).includes(m.mood))
       || (m.context !== undefined && !(typeof m.context === 'string' && m.context.length <= 140))
       || (m.eatenAt !== undefined && !(typeof m.eatenAt === 'string' && !Number.isNaN(Date.parse(m.eatenAt))))
-      || (m.recipeId !== undefined && !isFavoriteId(m.recipeId))) bad();
+      || (m.recipeId !== undefined && !isFavoriteId(m.recipeId))
+      || (m.late !== undefined && typeof m.late !== 'boolean')) bad();
   }
   const opt = (v: unknown) => v === undefined ? [] : Array.isArray(v) ? v : bad() as never;
   for (const s of opt(b.sets)) {

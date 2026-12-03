@@ -5,7 +5,7 @@ export interface Settings { apiKey: string | null; reminderTime: string | null /
 export interface ChatMessage { id: ID; sessionId: ID; role: 'user' | 'coach'; text: string; createdAt: string /* ISO */; feedback?: 'helped' | 'annoyed' }
 export const MOODS = ['Ça va', 'Fatigue', 'Tension', 'Tristesse', 'Ennui', 'Joie'] as const;
 export type Mood = typeof MOODS[number];
-export interface Meal { id: ID; dayKey: string; createdAt: string; text: string; kcalMin: number | null; kcalMax: number | null; recipeId?: string; mood?: Mood; context?: string; eatenAt?: string }
+export interface Meal { id: ID; dayKey: string; createdAt: string; text: string; kcalMin: number | null; kcalMax: number | null; recipeId?: string; mood?: Mood; context?: string; eatenAt?: string; late?: boolean /* ajouté ou déplacé après coup : l'heure n'est pas celle du repas */ }
 /** Une série de musculation : charge facultative en kg. */
 export interface WorkoutSet { id: ID; dayKey: string; createdAt: string; exercise: string; reps: number; weightKg: number | null }
 /** Une chose qui s'est bien passée, notée par la personne. */

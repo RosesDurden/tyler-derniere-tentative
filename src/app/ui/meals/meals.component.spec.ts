@@ -403,4 +403,63 @@ describe('MealsComponent', () => {
       expect((await deps.db.listMeals('2026-12-01', '2026-12-01'))[0]).toMatchObject({ kcalMin: 500, kcalMax: 700 });
     });
   });
+
+  describe('répartition par jour', () => {
+    async function setupDays() {
+      const deps = await makeTestDeps(async () => '');
+      await deps.db.addMeal({ id: 'a', dayKey: '2026-12-01', createdAt: '2026-12-01T12:00:00.000Z', text: 'riz du jour', kcalMin: null, kcalMax: null });
+      await deps.db.addMeal({ id: 'b', dayKey: '2026-11-29', createdAt: '2026-11-29T20:00:00.000Z', text: 'pâtes du dimanche', kcalMin: 400, kcalMax: 500 });
+      TestBed.configureTestingModule({ imports: [MealsComponent], providers: [{ provide: DEPS, useValue: deps }] });
+      const fixture = TestBed.createComponent(MealsComponent);
+      const flush = async () => { await fixture.whenStable(); await new Promise(r => setTimeout(r, 40)); await fixture.whenStable(); };
+      await flush();
+      const root = fixture.nativeElement as HTMLElement;
+      const dayText = (k: string) => root.querySelector(`.day[data-day="${k}"]`)!.textContent!;
+      return { deps, fixture, root, flush, dayText, click: async (sel: string) => { root.querySelector<HTMLElement>(sel)!.click(); await flush(); } };
+    }
+    it("affiche 7 jours, chacun avec ses repas, aujourd'hui d'abord", async () => {
+      const { root, dayText } = await setupDays();
+      const heads = [...root.querySelectorAll('.day h2')].map(h => h.textContent!.trim());
+      expect(heads.length).toBe(7);
+      expect(heads.slice(0, 3)).toEqual(["Aujourd'hui", 'Hier', 'dimanche 29 novembre']);
+      expect(dayText('2026-12-01')).toContain('riz du jour');
+      expect(dayText('2026-11-29')).toContain('pâtes du dimanche');
+      expect(dayText('2026-11-30')).toContain('Rien de noté');
+    });
+    it("ajouter un oubli sur un jour passé : sans heure, sans chiffres, il apparaît dans « À estimer »", async () => {
+      const { deps, root, flush, click, dayText } = await setupDays();
+      await click('.add-forgot[data-day="2026-11-30"]');
+      const input = root.querySelector<HTMLInputElement>('#forgot-text')!;
+      input.value = 'un yaourt'; input.dispatchEvent(new Event('input')); await flush();
+      await click('#forgot-save');
+      const [m] = await deps.db.listMeals('2026-11-30', '2026-11-30');
+      expect(m).toMatchObject({ text: 'un yaourt', late: true, kcalMin: null });
+      expect(dayText('2026-11-30')).toContain('un yaourt');
+      expect(root.querySelector('#to-estimate')!.textContent).toContain('un yaourt');
+    });
+    it("aujourd'hui n'a pas de bouton « oubli » (le formulaire du haut sert)", async () => {
+      const { root } = await setupDays();
+      expect(root.querySelector('.add-forgot[data-day="2026-12-01"]')).toBeNull();
+    });
+    it("« Déplacer vers… » envoie le repas sur un autre jour", async () => {
+      const { deps, root, flush } = await setupDays();
+      root.querySelector<HTMLElement>('.day[data-day="2026-12-01"] .meal-item')!.click(); await flush();
+      const sel = root.querySelector<HTMLSelectElement>('#move-day')!;
+      expect([...sel.options].some(o => o.value === '2026-12-01')).toBe(false);
+      sel.value = '2026-11-30'; sel.dispatchEvent(new Event('change')); await flush();
+      expect((await deps.db.listMeals('2026-11-30', '2026-11-30'))[0]).toMatchObject({ id: 'a', late: true });
+      expect(await deps.db.listMeals('2026-12-01', '2026-12-01')).toEqual([]);
+    });
+    it("le glisser-déposer entre deux jours déplace le repas ; déposer dans le même jour ne fait rien", async () => {
+      const { deps, fixture, flush } = await setupDays();
+      const meal = (await deps.db.listMeals('2026-11-29', '2026-11-29'))[0];
+      const zone = (k: string) => ({ data: k });
+      const same = zone('2026-11-29');
+      await fixture.componentInstance.onDrop({ previousContainer: same, container: same, item: { data: meal } } as any);
+      expect((await deps.db.listMeals('2026-11-29', '2026-11-29')).length).toBe(1);
+      await fixture.componentInstance.onDrop({ previousContainer: zone('2026-11-29'), container: zone('2026-11-27'), item: { data: meal } } as any);
+      await flush();
+      expect((await deps.db.listMeals('2026-11-27', '2026-11-27'))[0]).toMatchObject({ id: 'b', late: true });
+    });
+  });
 });

@@ -126,4 +126,17 @@ describe('reportToMarkdown', () => {
     expect(md).not.toMatch(/<b>/);
     expect(md.split('\n').filter(l => l.includes('pain')).length).toBe(1);
   });
+
+  it("un repas ajouté après coup n'a ni heure ni intervalle, et le dit", async () => {
+    const deps = await makeTestDeps();
+    const k = '2026-12-01';
+    const at = (h: number) => new Date(2026, 11, 1, h, 0).toISOString();
+    await deps.db.addMeal({ id: 'a', dayKey: k, createdAt: at(8), text: 'café', kcalMin: null, kcalMax: null });
+    await deps.db.addMeal({ id: 'b', dayKey: k, createdAt: at(13), text: 'riz', kcalMin: null, kcalMax: null });
+    await deps.db.addMeal({ id: 'c', dayKey: k, createdAt: at(22), text: 'oubli', kcalMin: null, kcalMax: null, late: true });
+    const r = await buildReport(deps.db, { start: k, end: k }, new Date(2026, 11, 1, 23, 0));
+    expect(r.days[0].intervals).toEqual(['5 h']);
+    expect(r.days[0].meals.map(m => m.time)).toEqual(['08:00', '13:00', '']);
+    expect(reportToMarkdown(r)).toContain('heure non notée');
+  });
 });

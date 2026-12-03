@@ -31,15 +31,20 @@ export async function buildReport(db: AppDb, period: { start: string; end: strin
 
   const days: DayLine[] = [];
   for (let k = period.start; k <= last; k = addDaysKey(k, 1)) {
-    const items = meals
-      .filter(m => m.dayKey === k)
+    const ofDay = meals.filter(m => m.dayKey === k);
+    // Les repas ajoutés ou déplacés après coup n'ont pas d'heure fiable : ni heure affichée, ni intervalle.
+    const timed = ofDay.filter(m => !m.late)
       .map(m => ({ at: new Date(m.eatenAt ?? m.createdAt), m }))
       .sort((a, b) => a.at.getTime() - b.at.getTime());
     const intervals: string[] = [];
-    for (let i = 1; i < items.length; i++) intervals.push(formatInterval(Math.round((items[i].at.getTime() - items[i - 1].at.getTime()) / 60000)));
+    for (let i = 1; i < timed.length; i++) intervals.push(formatInterval(Math.round((timed[i].at.getTime() - timed[i - 1].at.getTime()) / 60000)));
+    const extra = (m: { mood?: string; context?: string }) => ({ ...(m.mood ? { mood: m.mood } : {}), ...(m.context ? { context: m.context } : {}) });
     days.push({
       dayKey: k, intervals,
-      meals: items.map(({ at, m }) => ({ time: hhmm(at), text: m.text, ...(m.mood ? { mood: m.mood } : {}), ...(m.context ? { context: m.context } : {}) })),
+      meals: [
+        ...timed.map(({ at, m }) => ({ time: hhmm(at), text: m.text, ...extra(m) })),
+        ...ofDay.filter(m => m.late).map(m => ({ time: '', text: m.text, ...extra(m) })),
+      ],
     });
   }
 
@@ -92,7 +97,7 @@ export function reportToMarkdown(r: Report): string {
   for (const d of r.days) {
     out.push(`### ${d.dayKey}`);
     if (d.meals.length === 0) { out.push('Rien noté ce jour-là.', ''); continue; }
-    for (const m of d.meals) out.push(`- ${m.time} : « ${esc(m.text)} »${m.mood ? ` · humeur : ${m.mood}` : ''}${m.context ? ` · contexte : « ${esc(m.context)} »` : ''}`);
+    for (const m of d.meals) out.push(`- ${m.time || 'heure non notée'} : « ${esc(m.text)} »${m.mood ? ` · humeur : ${m.mood}` : ''}${m.context ? ` · contexte : « ${esc(m.context)} »` : ''}`);
     if (d.intervals.length) out.push('', `Intervalles entre les repas : ${d.intervals.join(', ')}.`);
     out.push('');
   }
@@ -102,7 +107,7 @@ export function reportToMarkdown(r: Report): string {
   for (const k of r.evenings) {
     const d = r.days.find(x => x.dayKey === k);
     const moods = d?.meals.filter(m => m.mood).map(m => m.mood).join(', ');
-    out.push(`- ${k} : repas à ${d?.meals.map(m => m.time).join(', ') || 'aucune heure notée'}${moods ? ` · humeurs : ${moods}` : ''}${d?.intervals.length ? ` · intervalles : ${d.intervals.join(', ')}` : ''}`);
+    out.push(`- ${k} : repas à ${d?.meals.map(m => m.time).filter(Boolean).join(', ') || 'aucune heure notée'}${moods ? ` · humeurs : ${moods}` : ''}${d?.intervals.length ? ` · intervalles : ${d.intervals.join(', ')}` : ''}`);
   }
   out.push('', "## Entraînements notés dans l'appli", '', "Ce que tu fais ailleurs (Liftoff, cardio…) n'y figure pas.", '');
   if (r.training.length === 0) out.push('Aucun noté sur cette période.');
