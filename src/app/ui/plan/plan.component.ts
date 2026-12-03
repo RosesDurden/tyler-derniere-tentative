@@ -1,7 +1,9 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { DEPS } from '../../core/deps';
 import { dayKey } from '../../core/dates';
-import { planFor } from '../../core/plan';
+import { planFor, PlanSlot, SlotId } from '../../core/plan';
+import { Recipe } from '../../core/recipes';
+import { randomRecipe } from '../../core/recipes-gen';
 
 @Component({
   selector: 'app-plan',
@@ -21,19 +23,42 @@ import { planFor } from '../../core/plan';
           @if (s.recipe) {
             <a class="recipe-link" [href]="'#/recettes?cat=' + s.recipe.category + '&open=' + s.recipe.id">{{ s.recipe.title }}</a>
             <small>{{ s.recipe.minutes }} min</small>
+            <div class="plan-actions">
+              <button type="button" class="swap" [attr.aria-label]="'Remplacer : ' + s.recipe.title" (click)="swap(s)">Remplacer</button>
+              <button type="button" class="fav-star" [attr.aria-pressed]="isFav(s.recipe.id)" [attr.aria-label]="(isFav(s.recipe.id) ? 'Retirer des favoris : ' : 'Ajouter aux favoris : ') + s.recipe.title" (click)="toggleFav(s.recipe.id)">{{ isFav(s.recipe.id) ? '★' : '☆' }}</button>
+            </div>
           } @else {
             <p id="sortie-note" role="status">{{ s.note }}</p>
           }
         </section>
       }
-      <button id="another-plan" type="button" (click)="offset.update(o => o + 1)">Une autre journée</button>
+      <button id="another-plan" type="button" (click)="newDay()">Une autre journée</button>
     </main>
   `,
 })
-export class PlanComponent {
+export class PlanComponent implements OnInit {
   private deps = inject(DEPS);
   sport = signal(false);
   sortie = signal(false);
   offset = signal(0);
-  slots = computed(() => planFor(dayKey(this.deps.now()), this.offset(), { sport: this.sport(), sortie: this.sortie() }));
+  overrides = signal<Partial<Record<SlotId, Recipe>>>({});
+  favorites = signal<string[]>([]);
+  slots = computed<PlanSlot[]>(() =>
+    planFor(dayKey(this.deps.now()), this.offset(), { sport: this.sport(), sortie: this.sortie() })
+      .map(s => (this.overrides()[s.slot] && s.recipe ? { ...s, recipe: this.overrides()[s.slot]! } : s)));
+
+  async ngOnInit() { this.favorites.set((await this.deps.db.getSettings()).favorites); }
+
+  newDay() { this.offset.update(o => o + 1); this.overrides.set({}); }
+  swap(s: PlanSlot) {
+    if (!s.recipe) return;
+    const r = randomRecipe(s.recipe.category, s.recipe.id);
+    this.overrides.update(o => ({ ...o, [s.slot]: r }));
+  }
+  isFav(id: string) { return this.favorites().includes(id); }
+  async toggleFav(id: string) {
+    const next = this.isFav(id) ? this.favorites().filter(x => x !== id) : [...this.favorites(), id];
+    this.favorites.set(next);
+    await this.deps.db.saveSettings({ favorites: next });
+  }
 }

@@ -7,9 +7,10 @@ async function setup() {
   const deps = await makeTestDeps();
   TestBed.configureTestingModule({ imports: [PlanComponent], providers: [{ provide: DEPS, useValue: deps }] });
   const f = TestBed.createComponent(PlanComponent);
-  await f.whenStable();
+  const flush = async () => { await f.whenStable(); await new Promise(r => setTimeout(r, 40)); await f.whenStable(); };
+  await flush();
   const root = f.nativeElement as HTMLElement;
-  return { root, click: async (s: string) => { root.querySelector<HTMLElement>(s)!.click(); await f.whenStable(); } };
+  return { root, click: async (s: string) => { root.querySelector<HTMLElement>(s)!.click(); await flush(); } };
 }
 
 describe('PlanComponent', () => {
@@ -30,5 +31,21 @@ describe('PlanComponent', () => {
   it('explique clairement ce que la rubrique ne fait pas', async () => {
     const { root } = await setup();
     expect(root.querySelector('#plan-scope')!.textContent).toMatch(/diététicien/);
+  });
+
+  it('« Remplacer » change une seule recette, de la même catégorie', async () => {
+    const { root, click } = await setup();
+    const titles = () => Array.from(root.querySelectorAll('.plan-slot')).map(e => e.querySelector('.recipe-link')!.textContent);
+    const before = titles();
+    await click('.plan-slot[data-slot="dejeuner"] .swap');
+    const after = titles();
+    expect(after.filter((t, i) => t !== before[i]).length).toBe(1);
+    expect(after[2]).not.toBe(before[2]);
+    expect(root.querySelector<HTMLAnchorElement>('.plan-slot[data-slot="dejeuner"] a.recipe-link')!.getAttribute('href')).toMatch(/cat=dejeuner/);
+  });
+  it('étoile dans le plan : met la recette en favori', async () => {
+    const { root, click } = await setup();
+    await click('.plan-slot[data-slot="diner"] .fav-star');
+    expect(root.querySelector('.plan-slot[data-slot="diner"] .fav-star')!.getAttribute('aria-pressed')).toBe('true');
   });
 });

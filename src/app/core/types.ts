@@ -1,7 +1,7 @@
 export type ID = string;
 export const VOICE_IDS = ['doux', 'batman', 'tyler', 'bateman'] as const;
 export type VoiceId = typeof VOICE_IDS[number];
-export interface Settings { apiKey: string | null; reminderTime: string | null /* "HH:MM" */; voice: VoiceId; showXp: boolean; imageKey: string | null }
+export interface Settings { apiKey: string | null; reminderTime: string | null /* "HH:MM" */; voice: VoiceId; showXp: boolean; imageKey: string | null; favorites: string[] }
 export interface ChatMessage { id: ID; sessionId: ID; role: 'user' | 'coach'; text: string; createdAt: string /* ISO */; feedback?: 'helped' | 'annoyed' }
 export interface Meal { id: ID; dayKey: string; createdAt: string; text: string; kcalMin: number | null; kcalMax: number | null }
 /** Une série de musculation : charge facultative en kg. */
@@ -12,4 +12,4 @@ export interface Win { id: ID; dayKey: string; createdAt: string; text: string }
 export interface XpEvent { id: ID; dayKey: string; createdAt: string; kind: 'set' | 'session' | 'win' | 'meal'; points: number }
 export interface MemoryNote { summary: string; updatedAt: string }
 /** Sauvegarde exportable : jamais la clé d'accès. */
-export interface Backup { version: 1; exportedAt: string; reminderTime: string | null; voice: VoiceId; messages: ChatMessage[]; meals: Meal[]; memory: MemoryNote | null; sets?: WorkoutSet[]; wins?: Win[]; xp?: XpEvent[] }
+export interface Backup { version: 1; exportedAt: string; reminderTime: string | null; voice: VoiceId; messages: ChatMessage[]; meals: Meal[]; memory: MemoryNote | null; sets?: WorkoutSet[]; wins?: Win[]; xp?: XpEvent[]; favorites?: string[] }

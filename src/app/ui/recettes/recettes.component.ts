@@ -1,6 +1,10 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
-import { CATEGORIES, CategoryId, RECIPES, recipesFor } from '../../core/recipes';
+import { DEPS } from '../../core/deps';
+import { CATEGORIES, CategoryId, Recipe, RECIPES, recipesFor } from '../../core/recipes';
+import { findRecipe, randomRecipe } from '../../core/recipes-gen';
+
+type Tab = CategoryId | 'favoris';
 
 @Component({
   selector: 'app-recettes',
@@ -14,11 +18,18 @@ import { CATEGORIES, CategoryId, RECIPES, recipesFor } from '../../core/recipes'
         @for (c of categories; track c.id) {
           <button type="button" class="cat-choice" [attr.data-id]="c.id" [attr.aria-pressed]="cat() === c.id" (click)="choose(c.id)">{{ c.label }}</button>
         }
+        <button type="button" class="cat-choice" data-id="favoris" [attr.aria-pressed]="cat() === 'favoris'" (click)="choose('favoris')">★ Favoris</button>
       </div>
+      @if (cat() === 'favoris' && list().length === 0) {
+        <p class="note">Aucun favori pour l'instant : touche l'étoile ☆ à côté d'une recette pour la retrouver ici.</p>
+      }
       @for (r of list(); track r.id) {
-        <button type="button" class="recipe-head" [attr.aria-expanded]="open() === r.id" (click)="toggle(r.id)">
-          {{ r.title }}<small>{{ r.minutes }} min</small>
-        </button>
+        <div class="recipe-row">
+          <button type="button" class="recipe-head" [attr.aria-expanded]="open() === r.id" (click)="toggle(r.id)">
+            {{ r.title }}<small>{{ r.minutes }} min</small>
+          </button>
+          <button type="button" class="fav-star" [attr.aria-pressed]="isFav(r.id)" [attr.aria-label]="(isFav(r.id) ? 'Retirer des favoris : ' : 'Ajouter aux favoris : ') + r.title" (click)="toggleFav(r.id)">{{ isFav(r.id) ? '★' : '☆' }}</button>
+        </div>
         @if (open() === r.id) {
           <div class="recipe-body">
             <h3>Ingrédients</h3>
@@ -31,20 +42,56 @@ import { CATEGORIES, CategoryId, RECIPES, recipesFor } from '../../core/recipes'
           </div>
         }
       }
+      @if (cat() !== 'favoris') {
+        <button id="more-ideas" type="button" (click)="more()">Plus d'idées</button>
+      }
     </main>
   `,
 })
-export class RecettesComponent {
+export class RecettesComponent implements OnInit {
+  private deps = inject(DEPS);
+  private route = inject(ActivatedRoute, { optional: true });
   categories = CATEGORIES;
-  cat = signal<CategoryId>('petit-dejeuner');
+  cat = signal<Tab>('petit-dejeuner');
   open = signal<string | null>(null);
-  list = computed(() => recipesFor(this.cat()));
-  constructor() {
-    const q = inject(ActivatedRoute, { optional: true })?.snapshot.queryParamMap;
-    const open = q?.get('open');
-    const r = RECIPES.find(x => x.id === open);
-    if (r) { this.cat.set(r.category); this.open.set(r.id); }
+  favorites = signal<string[]>([]);
+  extra = signal<Recipe[]>([]);
+  list = computed<Recipe[]>(() => {
+    const c = this.cat();
+    if (c === 'favoris') return this.favorites().map(findRecipe).filter((r): r is Recipe => r !== null);
+    return [...recipesFor(c), ...this.extra()];
+  });
+
+  async ngOnInit() {
+    this.favorites.set((await this.deps.db.getSettings()).favorites);
+    const id = this.route?.snapshot.queryParamMap.get('open');
+    const r = id ? findRecipe(id) : null;
+    if (r) {
+      this.cat.set(r.category);
+      if (!RECIPES.some(x => x.id === r.id)) this.extra.set([r]);
+      this.open.set(r.id);
+    }
   }
-  choose(c: CategoryId) { this.cat.set(c); this.open.set(null); }
+
+  choose(c: Tab) { this.cat.set(c); this.open.set(null); this.extra.set([]); }
   toggle(id: string) { this.open.update(o => (o === id ? null : id)); }
+  isFav(id: string) { return this.favorites().includes(id); }
+
+  async toggleFav(id: string) {
+    const next = this.isFav(id) ? this.favorites().filter(x => x !== id) : [...this.favorites(), id];
+    this.favorites.set(next);
+    await this.deps.db.saveSettings({ favorites: next });
+  }
+
+  more() {
+    const c = this.cat();
+    if (c === 'favoris') return;
+    const have = new Set([...recipesFor(c), ...this.extra()].map(r => r.id));
+    const fresh: Recipe[] = [];
+    for (let guard = 0; fresh.length < 4 && guard < 40; guard++) {
+      const r = randomRecipe(c, null);
+      if (!have.has(r.id) && RECIPES.every(x => x.id !== r.id) && !fresh.some(x => x.id === r.id)) fresh.push(r);
+    }
+    this.extra.update(e => [...e, ...fresh]);
+  }
 }

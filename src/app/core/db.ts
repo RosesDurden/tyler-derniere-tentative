@@ -1,5 +1,6 @@
 import { openDB, IDBPDatabase } from 'idb';
 import { Backup, ChatMessage, ID, Meal, MemoryNote, Settings, VOICE_IDS, WorkoutSet, Win, XpEvent } from './types';
+import { isFavoriteId } from './recipes-gen';
 
 export interface AppDb {
   getSettings(): Promise<Settings>;
@@ -27,7 +28,7 @@ export interface AppDb {
   importAll(b: Backup): Promise<void>;
 }
 
-const DEFAULTS: Settings = { apiKey: null, reminderTime: null, voice: 'batman', showXp: true, imageKey: null };
+const DEFAULTS: Settings = { apiKey: null, reminderTime: null, voice: 'batman', showXp: true, imageKey: null, favorites: [] };
 
 const isStr = (v: unknown): v is string => typeof v === 'string' && v.length > 0;
 const isKcal = (v: unknown) => v === null || (Number.isInteger(v) && (v as number) > 0);
@@ -62,6 +63,8 @@ export function validateBackup(b: any): asserts b is Backup {
     if (!isObj(e) || !isStr(e.id) || !isDay(e.dayKey) || !isStr(e.createdAt) || !['set', 'session', 'win', 'meal'].includes(e.kind)
       || !Number.isInteger(e.points) || e.points < 0 || e.points > 100) bad();
   }
+  for (const f of opt(b.favorites)) if (!isFavoriteId(f)) bad();
+  if (b.favorites !== undefined && b.favorites.length > 500) bad();
   if (b.memory !== null && b.memory !== undefined && !(isObj(b.memory) && typeof b.memory.summary === 'string' && typeof b.memory.updatedAt === 'string')) bad();
 }
 
@@ -159,6 +162,7 @@ export async function openAppDb(name = 'compagnon'): Promise<AppDb> {
         sets: await db.getAll('sets'),
         wins: await db.getAll('wins'),
         xp: await db.getAll('xp'),
+        favorites: s.favorites,
       };
     },
     async importAll(b) {
@@ -180,7 +184,7 @@ export async function openAppDb(name = 'compagnon'): Promise<AppDb> {
       for (const w of b.wins ?? []) await tx.objectStore('wins').put(w);
       if (b.memory) await tx.objectStore('memory').put(b.memory, 'main');
       const cur = { ...DEFAULTS, ...((await tx.objectStore('settings').get('main')) ?? {}) };
-      await tx.objectStore('settings').put({ ...cur, reminderTime: b.reminderTime, voice: b.voice }, 'main');
+      await tx.objectStore('settings').put({ ...cur, reminderTime: b.reminderTime, voice: b.voice, ...(b.favorites !== undefined ? { favorites: b.favorites } : {}) }, 'main');
       await tx.done;
     },
   };

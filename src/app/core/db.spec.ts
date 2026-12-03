@@ -136,10 +136,10 @@ describe('AppDb lots 2 et 3', () => {
 
 describe('AppDb', () => {
   it('réglages par défaut puis fusionnés', async () => {
-    expect(await db.getSettings()).toEqual({ apiKey: null, reminderTime: null, voice: 'batman', showXp: true, imageKey: null });
+    expect(await db.getSettings()).toEqual({ apiKey: null, reminderTime: null, voice: 'batman', showXp: true, imageKey: null, favorites: [] });
     await db.saveSettings({ apiKey: 'sk-1' });
     const s = await db.saveSettings({ voice: 'tyler' });
-    expect(s).toEqual({ apiKey: 'sk-1', reminderTime: null, voice: 'tyler', showXp: true, imageKey: null });
+    expect(s).toEqual({ apiKey: 'sk-1', reminderTime: null, voice: 'tyler', showXp: true, imageKey: null, favorites: [] });
     expect(await db.getSettings()).toEqual(s);
   });
   it("messages d'une session dans l'ordre, feedback enregistré", async () => {
@@ -191,7 +191,7 @@ describe('AppDb', () => {
     expect((await db.listMeals('2026-12-01', '2026-12-03')).map(m => m.id)).toEqual(['new']);
     expect(await db.listSessionMessages('s1')).toEqual([]);
     expect((await db.listSessionMessages('s9')).length).toBe(1);
-    expect(await db.getSettings()).toEqual({ apiKey: 'sk-keep', reminderTime: '22:00', voice: 'doux', showXp: true, imageKey: null });
+    expect(await db.getSettings()).toEqual({ apiKey: 'sk-keep', reminderTime: '22:00', voice: 'doux', showXp: true, imageKey: null, favorites: [] });
     expect((await db.getMemory())!.summary).toBe('m');
   });
   describe('sauvegarde invalide : rien n\'est effacé', () => {
@@ -231,5 +231,28 @@ describe('AppDb', () => {
   });
   it('importAll rejette une version inconnue', async () => {
     await expect(db.importAll({ version: 99 } as any)).rejects.toThrow('backup-version');
+  });
+});
+
+describe('favoris de recettes', () => {
+  it('vides par défaut, enregistrés dans les réglages, sauvegardés et restaurés', async () => {
+    const db = await openAppDb('fav-' + Math.random());
+    expect((await db.getSettings()).favorites).toEqual([]);
+    await db.saveSettings({ favorites: ['porridge', 'g:diner:5'] });
+    const b = await db.exportAll();
+    expect(b.favorites).toEqual(['porridge', 'g:diner:5']);
+    const db2 = await openAppDb('fav2-' + Math.random());
+    await db2.importAll(b);
+    expect((await db2.getSettings()).favorites).toEqual(['porridge', 'g:diner:5']);
+  });
+  it('une ancienne sauvegarde sans favoris les laisse intacts ; une sauvegarde mal formée est refusée', async () => {
+    const db = await openAppDb('fav3-' + Math.random());
+    await db.saveSettings({ favorites: ['crumble'] });
+    const b = await db.exportAll();
+    delete (b as any).favorites;
+    await db.importAll(b);
+    expect((await db.getSettings()).favorites).toEqual(['crumble']);
+    await expect(db.importAll({ ...b, favorites: ['<x>'] } as any)).rejects.toThrow();
+    await expect(db.importAll({ ...b, favorites: 'x' } as any)).rejects.toThrow();
   });
 });

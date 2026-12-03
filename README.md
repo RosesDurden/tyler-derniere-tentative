@@ -92,3 +92,8 @@ Chaque tenue est aussi dessinée à plat, dans l'appli (formes simples et couleu
 - Journée de repas réguliers (petit déj, collation du matin, avant le sport si coché, déjeuner, collation de l'après-midi, dîner, dessert), tirée des recettes végétariennes ; « Une autre journée » change. Chaque recette dit en mots ce qu'elle apporte (protéines, glucides, lipides, fibres…), sans chiffre.
 - « Je sors ce soir » : le dîner et le dessert deviennent une note : mange comme d'habitude toute la journée, aucune « compensation ».
 - **Volontairement absent :** objectif calorique, macros chiffrés, ajustement du total selon les sorties ou l'alcool. Pour quelqu'un dont les soirées sont difficiles, un total à atteindre et surtout des ajustements « pour compenser » alimentent le cycle restriction puis crise. Un·e diététicien·ne ou un médecin est la bonne personne pour un objectif sur mesure.
+
+## Favoris, échange et recettes à l'infini
+- ★ à côté de chaque recette (écran Recettes et journée d'idées) : les favoris sont enregistrés dans tes réglages, **inclus dans l'export/import**, et listés dans l'onglet « ★ Favoris ».
+- « Remplacer » (journée d'idées) change une seule recette au hasard, dans la même catégorie.
+- « Plus d'idées » (Recettes) ajoute 4 nouvelles recettes. Elles sont **générées localement** à partir de listes d'ingrédients végétariens (des milliers de combinaisons, gratuit, hors ligne) ; une recette générée se retrouve par son identifiant (`g:catégorie:graine`), donc un favori reste identique après rechargement. Tests : végétarien, sans morale ni calories, structure valide, centaines de titres différents par catégorie.
