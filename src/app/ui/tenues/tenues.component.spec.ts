@@ -40,6 +40,21 @@ describe('TenuesComponent', () => {
     expect(n()).toBe(5);
   });
 
+  it('copier la demande pour ChatGPT ou Gemini : texte seulement, sans photo, gratuit', async () => {
+    const writeText = vi.fn(async () => {});
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    const { root, click } = await setup();
+    await click('.mode-choice[data-mode="porte"]');
+    await click('#copy-prompt');
+    expect(writeText).toHaveBeenCalledTimes(1);
+    const text = (writeText.mock.calls[0] as any)[0] as string;
+    expect(text).toMatch(/visage non visible/);
+    expect(text).toContain('Uniqlo');
+    expect(root.querySelector('#copy-hint')!.textContent).toMatch(/Copié/);
+    const hrefs = Array.from(root.querySelectorAll<HTMLAnchorElement>('a.assistant-link')).map(a => a.href);
+    expect(hrefs).toEqual(['https://chatgpt.com/', 'https://gemini.google.com/app']);
+  });
+
   it("sans clé d'images : un renvoi calme vers Réglages, aucun appel", async () => {
     const f = vi.fn(); vi.stubGlobal('fetch', f);
     const { root, click } = await setup();

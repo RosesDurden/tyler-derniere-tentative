@@ -64,6 +64,10 @@ const IMAGE_HINTS: Record<string, string> = {
           <button type="button" class="mode-choice" data-mode="porte" [attr.aria-pressed]="mode() === 'porte'" (click)="mode.set('porte')">Porté</button>
         </div>
         <button id="gen-image" type="button" [disabled]="busy()" (click)="imagine()">Imaginer cette tenue</button>
+        <button id="copy-prompt" type="button" (click)="copyPrompt()">Copier la demande (ChatGPT, Gemini…)</button>
+        <a class="assistant-link" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">ChatGPT</a>
+        <a class="assistant-link" href="https://gemini.google.com/app" target="_blank" rel="noopener noreferrer">Gemini</a>
+        @if (copyHint()) { <p id="copy-hint" role="status" class="note">{{ copyHint() }}</p> }
         @if (busy()) { <p role="status" class="note">Je dessine…</p> }
         @if (imageHint()) { <p id="image-hint" role="status" class="note">{{ imageHint() }}</p> }
         @if (image()) {
@@ -82,6 +86,12 @@ export class TenuesComponent {
   image = signal<string | null>(null);
   imageHint = signal('');
   busy = signal(false);
+  copyHint = signal('');
+  async copyPrompt() {
+    const text = buildImagePrompt(this.outfit().pieces.map(p => p.model), this.mode());
+    try { await navigator.clipboard.writeText(text); this.copyHint.set("Copié. Colle-le dans ChatGPT ou Gemini avec ton abonnement : aucune photo de toi n'est nécessaire."); }
+    catch { this.copyHint.set("Impossible de copier ici : " + text); }
+  }
   async imagine() {
     if (this.busy()) return;
     this.busy.set(true); this.imageHint.set(''); this.image.set(null);
