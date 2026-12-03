@@ -76,7 +76,7 @@ const IMAGE_HINTS: Record<string, string> = {
         }
       </section>
       <section id="sites">
-        <h2>Sites tendances pour hommes</h2>
+        <h2>Marques et sites tendances</h2>
         <ul>
           @for (x of sites; track x.url) {
             <li><a class="site-link" [href]="x.url" target="_blank" rel="noopener noreferrer">{{ x.name }}</a> : {{ x.about }}</li>

@@ -62,6 +62,16 @@ export function look(name: string): { kind: Kind; color: string } {
 
 /** Sites de mode pour hommes (pages d'accueil seulement : pas de lien profond qui casserait). */
 export const SITES: readonly { name: string; url: string; about: string }[] = [
+  { name: 'Ralph Lauren', url: 'https://www.ralphlauren.fr/', about: 'Classiques américains : polos, oxford, mailles.' },
+  { name: 'Jack & Jones', url: 'https://www.jackjones.com/fr/fr/', about: 'Mode masculine actuelle, jeans et basiques.' },
+  { name: 'Tommy Hilfiger', url: 'https://fr.tommy.com/', about: 'Style preppy, marine et blanc.' },
+  { name: 'Lacoste', url: 'https://www.lacoste.com/fr/', about: 'Polos, sweats et baskets sportswear chic.' },
+  { name: 'Hugo Boss', url: 'https://www.hugoboss.com/fr/', about: 'Costumes et tenues soignées.' },
+  { name: 'The Kooples', url: 'https://www.thekooples.com/fr/', about: 'Style rock chic, vestes et chemises.' },
+  { name: 'Sandro', url: 'https://fr.sandro-paris.com/', about: 'Mode parisienne, coupes actuelles.' },
+  { name: 'Sézane', url: 'https://www.sezane.com/fr/', about: 'Mode française aux pièces intemporelles (gamme homme plus restreinte : à vérifier).' },
+  { name: 'Gant', url: 'https://www.gant.fr/', about: 'Oxford, mailles et esprit campus.' },
+  { name: 'Carhartt WIP', url: 'https://www.carhartt-wip.com/fr/', about: 'Streetwear : sweats, vestes, pantalons robustes.' },
   { name: 'Zalando', url: 'https://www.zalando.fr/', about: 'Très grand choix de marques, retours simples.' },
   { name: 'ASOS', url: 'https://www.asos.com/fr/', about: 'Tendances actuelles, large gamme de styles.' },
   { name: 'Uniqlo', url: 'https://www.uniqlo.com/fr/fr/', about: 'Basiques bien faits, couleurs unies.' },
