@@ -1,0 +1,7 @@
+# Production = branche main. Netlify compile et publie à chaque mise à jour de main.
+[build]
+  command = "npm ci --legacy-peer-deps && npm run build && HOSTING=netlify npm run check:dist"
+  publish = "dist/compagnon/browser"
+
+[build.environment]
+  NODE_VERSION = "22"

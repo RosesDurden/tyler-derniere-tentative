@@ -22,6 +22,21 @@ describe('HomeComponent', () => {
     expect(hrefs).toContain('#/bilan');
   });
 
+  it("chaque tuile du menu a une icône décorative et un libellé ; l'aide immédiate reste un lien d'appel", async () => {
+    TestBed.configureTestingModule({ imports: [HomeComponent], providers: [provideRouter([])] });
+    const fixture = TestBed.createComponent(HomeComponent);
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    const tiles = [...root.querySelectorAll('nav a')];
+    expect(tiles.length).toBe(6);
+    for (const t of tiles) {
+      expect(t.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+      expect(t.textContent!.trim().length).toBeGreaterThan(2);
+    }
+    expect(root.querySelector('#need-help-now')!.getAttribute('href')).toBe('tel:3114');
+    expect(root.querySelector('.hero-sub')!.textContent).toContain('Je suis là');
+  });
+
   it("ne montre aucun chiffre sur l'accueil", async () => {
     TestBed.configureTestingModule({ imports: [HomeComponent], providers: [provideRouter([])] });
     const fixture = TestBed.createComponent(HomeComponent);
