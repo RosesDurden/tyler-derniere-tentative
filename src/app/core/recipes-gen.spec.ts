@@ -16,6 +16,8 @@ describe('generateRecipe', () => {
       expect(r.steps.length).toBeGreaterThanOrEqual(2);
       expect(r.steps.length).toBeLessThanOrEqual(4);
       expect(r.contains).toBeTruthy();
+      expect(r.serves).toBe(1);
+      for (const i of r.ingredients) expect(i.split(' : ')[1] ?? '', r.id + ' : ' + i).toMatch(/\d|½|poignée|cuillère|pincée|filet|tranche|carré|pot|bol|verre|boîte|boule|grappe|bloc|paquet|moyenne/);
       expect(r.contains).not.toMatch(/\d/);
       const all = [r.title, ...r.ingredients, ...r.steps, r.contains].join(' ');
       expect(all, r.id).not.toMatch(VEG);

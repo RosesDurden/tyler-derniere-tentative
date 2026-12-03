@@ -29,6 +29,25 @@ const FRUITS_SECS = [I('abricots secs', 'glucides', 'fer'), I('raisins secs', 'g
 const LAIT = I('lait ou boisson végétale', 'calcium');
 const CHOCO = I('chocolat noir', 'plaisir', 'fer');
 
+/** Ordre de grandeur par ingrédient (mesures de cuisine, pour une personne). */
+const QTY: Record<string, string> = {
+  'banane': '1', 'pomme': '1', 'poire': '1', 'fruits rouges': '1 poignée', 'mangue': '½', 'clémentines': '2', 'kiwi': '2', 'pêche': '1', 'raisin': '1 petite grappe', 'ananas': '3 tranches',
+  'skyr': '1 pot', 'yaourt grec': '1 pot', 'fromage blanc': '1 pot', 'yaourt nature': '1 pot',
+  'granola': '2 cuillères à soupe', 'noix': '1 petite poignée', 'amandes': '1 petite poignée', 'noisettes': '1 petite poignée', 'graines de courge': '1 cuillère à soupe', 'noix de coco râpée': '1 cuillère à soupe', "flocons d'avoine": '3 cuillères à soupe',
+  'miel': '1 cuillère à café', "sirop d'érable": '1 cuillère à café', 'confiture': '1 cuillère à café', 'chocolat noir râpé': '1 cuillère à café', 'chocolat noir': '2 carrés',
+  'beurre de cacahuète': '1 cuillère à soupe', "purée d'amande": '1 cuillère à soupe', 'fromage frais': '2 cuillères à soupe', 'houmous': '3 cuillères à soupe', 'avocat écrasé': '½ avocat', 'avocat': '½',
+  'pain complet': '2 tranches', 'pain de campagne': '2 tranches', 'pain aux céréales': '2 tranches', 'pain': '1 tranche',
+  'riz': '2 poignées (cru)', 'quinoa': '3 cuillères à soupe (cru)', 'boulgour': '3 cuillères à soupe (cru)', 'semoule': '3 cuillères à soupe (cru)', 'pâtes': '1 grosse poignée (crues)', 'orge perlé': '3 cuillères à soupe (cru)', 'patate douce': '1 moyenne',
+  'pois chiches': '½ boîte', 'lentilles vertes': '4 cuillères à soupe (cuites)', 'haricots rouges': '4 cuillères à soupe', 'haricots blancs': '4 cuillères à soupe', 'edamame': '1 poignée', 'tofu': '½ bloc', 'falafels': '4 ou 5', 'tempeh': '½ paquet',
+  'courgette': '1', 'aubergine': '½', 'poivron': '1', 'brocoli': '1 poignée de fleurettes', 'carotte': '2', 'courge butternut': '2 grosses tranches', 'champignons': '1 poignée', 'épinards': '2 poignées', 'chou-fleur': '1 poignée de fleurettes', 'tomates': '2',
+  'concombre': '½', 'tomates cerises': '1 poignée', 'carottes râpées': '1 poignée', 'roquette': '1 poignée', 'radis': '1 poignée',
+  'sauce tahini-citron': '1 cuillère à soupe', 'sauce yaourt-menthe': '2 cuillères à soupe', 'pesto': '1 cuillère à soupe', 'sauce tomate': '3 cuillères à soupe', 'sauce soja-gingembre': '1 cuillère à soupe', 'vinaigrette à la moutarde': '1 cuillère à soupe',
+  'feta': '1 poignée', 'mozzarella': '½ boule', 'parmesan': '1 cuillère à soupe', 'chèvre': '3 tranches', 'comté râpé': '1 poignée',
+  'œufs': '2', 'abricots secs': '1 petite poignée', 'raisins secs': '1 petite poignée', 'dattes': '3', 'figues sèches': '3', 'lait ou boisson végétale': '1 verre',
+  "galettes de riz": '2', 'galettes de blé': '2', 'galettes de maïs': '2', 'lait de coco': '½ boîte', 'crème': '3 cuillères à soupe', "huile d'olive": '1 cuillère à soupe',
+};
+const withQty = (n: string) => (QTY[n] ? `${n} : ${QTY[n]}` : n);
+
 function rng(seed: number, category: string) {
   let h = 0; for (const c of category) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   let a = (seed * 2654435761 + h) >>> 0;
@@ -111,7 +130,7 @@ export function generateRecipe(category: CategoryId, seed: number): Recipe {
   const g = p(TEMPLATES[category])(p);
   return {
     id: `g:${category}:${seed}`, category, title: cap(g.title).replace('(e)', 'e'), minutes: g.minutes,
-    ingredients: g.items.map(i => i.n), steps: g.steps.map(s => s.replace('(e)', '')), contains: containsOf(g.items),
+    ingredients: g.items.map(i => withQty(i.n)), serves: 1, steps: g.steps.map(s => s.replace('(e)', '')), contains: containsOf(g.items),
   };
 }
 

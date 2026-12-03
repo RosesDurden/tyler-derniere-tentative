@@ -1,5 +1,5 @@
 export type CategoryId = 'petit-dejeuner' | 'collation' | 'avant-sport' | 'dejeuner' | 'diner' | 'dessert';
-export interface Recipe { id: string; category: CategoryId; title: string; minutes: number; ingredients: string[]; steps: string[]; tip?: string; contains: string }
+export interface Recipe { id: string; category: CategoryId; title: string; minutes: number; ingredients: string[]; steps: string[]; tip?: string; contains: string; serves: number }
 
 export const CATEGORIES: readonly { id: CategoryId; label: string }[] = [
   { id: 'petit-dejeuner', label: 'Petit déj' },
@@ -11,7 +11,38 @@ export const CATEGORIES: readonly { id: CategoryId; label: string }[] = [
 ];
 
 const R = (id: string, category: CategoryId, title: string, minutes: number, ingredients: string[], steps: string[], tip?: string): Recipe =>
-  ({ id, category, title, minutes, ingredients, steps, tip, contains: CONTAINS[id] ?? '' });
+  ({ id, category, title, minutes, ingredients: QUANTITIES[id] ?? ingredients, steps, tip, contains: CONTAINS[id] ?? '', serves: SERVES[id] ?? 1 });
+
+/** Nombre de personnes quand la recette n'est pas pour une seule. */
+const SERVES: Record<string, number> = { 'curry-lentilles': 2, 'gratin-pates': 2, 'shakshuka': 2, 'mousse-chocolat': 4, 'crumble': 4, 'crepes': 4 };
+
+/** Ordres de grandeur en mesures de cuisine (poignée, cuillère…), jamais en calories. */
+const QUANTITIES: Record<string, string[]> = {
+  'porridge': ["flocons d'avoine : 4 cuillères à soupe", 'lait ou boisson végétale : 1 verre', 'banane : 1', 'cannelle : 1 pincée', 'miel : 1 cuillère à café'],
+  'oeufs-avocat': ['œufs : 2', 'pain complet : 2 tranches', 'avocat : ½', 'citron : un filet', 'sel, poivre : au goût'],
+  'skyr-fruits': ['skyr nature : 1 pot', 'fruits rouges : 1 poignée', 'granola : 2 cuillères à soupe', 'miel : 1 cuillère à café'],
+  'pancakes': ['banane : 1', 'œufs : 2', "flocons d'avoine : 4 cuillères à soupe", 'levure : 1 pincée', 'beurre : une noisette pour la poêle'],
+  'pomme-cacahuete': ['pomme : 1', 'beurre de cacahuète : 1 cuillère à soupe'],
+  'houmous': ['houmous : 3 cuillères à soupe', 'carottes et concombre : 1 poignée de bâtonnets', 'pain pita : 1'],
+  'fromage-blanc': ['fromage blanc : 1 pot', 'noix : 1 petite poignée', 'miel : 1 cuillère à café'],
+  'fruits-secs': ['amandes ou noisettes : 1 petite poignée', 'raisins secs ou abricots secs : 1 petite poignée', 'chocolat noir : 2 carrés'],
+  'banane-tartine': ['banane : 1', 'pain : 1 tranche', 'beurre de cacahuète : 1 cuillère à soupe'],
+  'yaourt-flocons': ['yaourt nature : 1 pot', "flocons d'avoine : 3 cuillères à soupe", 'miel : 1 cuillère à café'],
+  'tartine-miel': ['pain complet : 2 tranches', 'beurre : une noisette', 'miel : 1 cuillère à soupe'],
+  'smoothie': ['banane : 1', 'lait ou boisson végétale : 1 grand verre', "flocons d'avoine : 2 cuillères à soupe", 'cannelle : 1 pincée'],
+  'bowl-quinoa': ['quinoa : 3 cuillères à soupe (cru)', 'pois chiches : ½ boîte', 'courgette et poivron : 1 de chaque', "huile d'olive : 1 cuillère à soupe", 'sauce tahini-citron : 1 cuillère à soupe'],
+  'omelette': ['œufs : 3', 'champignons : 1 poignée', 'fromage râpé : 1 poignée', 'salade verte : 1 bol', 'vinaigrette : 1 cuillère à soupe'],
+  'wrap-falafels': ['galettes de blé : 2', 'falafels : 4 ou 5', 'crudités (tomate, concombre, salade) : 1 poignée', 'yaourt nature, ail, citron : 3 cuillères à soupe de sauce'],
+  'pates-pesto': ['pâtes : 1 grosse poignée (crues)', 'pesto : 1 cuillère à soupe', 'tomates cerises : 1 poignée', 'mozzarella : ½ boule'],
+  'curry-lentilles': ['lentilles corail : 1 verre', 'lait de coco : 1 petite boîte', 'oignon : 1', 'curry en poudre : 2 cuillères à café', 'riz : 2 poignées (cru)'],
+  'gratin-pates': ['pâtes : 2 grosses poignées (crues)', 'brocoli ou courgettes : 2 poignées', 'crème : 6 cuillères à soupe', 'fromage râpé : 2 poignées'],
+  'shakshuka': ['tomates en dés : 1 boîte', 'oignon et poivron : 1 de chaque', 'œufs : 4', 'cumin : 1 pincée', 'pain : 2 tranches'],
+  'tacos-haricots': ['galettes de maïs ou de blé : 2', 'haricots noirs : 4 cuillères à soupe', 'maïs : 2 cuillères à soupe', 'avocat : ½', 'fromage râpé : 1 poignée'],
+  'mousse-chocolat': ['chocolat noir : 200 g', 'œufs : 6', 'sel : 1 pincée'],
+  'crumble': ['pommes : 4', 'cannelle : 1 cuillère à café', 'farine : 100 g', 'beurre : 70 g', 'sucre : 70 g'],
+  'yaourt-miel-noix': ['yaourt grec : 1 pot', 'miel : 1 cuillère à soupe', 'noix : 1 petite poignée'],
+  'crepes': ['farine : 250 g', 'œufs : 3', 'lait : 50 cl', 'beurre fondu : une noisette', 'sucre, confiture ou chocolat : à ta guise'],
+};
 
 /** Ce que chaque recette apporte, en mots (jamais de calories) : de quoi choisir selon l'envie et le moment. */
 const CONTAINS: Record<string, string> = {

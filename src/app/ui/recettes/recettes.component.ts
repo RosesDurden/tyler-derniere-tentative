@@ -3,6 +3,8 @@ import { ActivatedRoute } from '@angular/router';
 import { DEPS } from '../../core/deps';
 import { CATEGORIES, CategoryId, Recipe, RECIPES, recipesFor } from '../../core/recipes';
 import { findRecipe, randomRecipe } from '../../core/recipes-gen';
+import { saveMeal } from '../../core/meals/estimate';
+import { awardForMeal } from '../../core/xp/xp';
 
 type Tab = CategoryId | 'favoris';
 
@@ -32,6 +34,7 @@ type Tab = CategoryId | 'favoris';
         </div>
         @if (open() === r.id) {
           <div class="recipe-body">
+            <p class="serves note">Pour {{ r.serves }} personne{{ r.serves > 1 ? 's' : '' }} · en mesures de cuisine, ajuste à ta faim.</p>
             <h3>Ingrédients</h3>
             <ul class="ingredients">@for (i of r.ingredients; track i) { <li>{{ i }}</li> }</ul>
             <h3>Étapes</h3>
@@ -39,6 +42,8 @@ type Tab = CategoryId | 'favoris';
             <h3>Ce que ça apporte</h3>
             <p class="contains">{{ r.contains }}</p>
             @if (r.tip) { <p class="note">{{ r.tip }}</p> }
+            <button type="button" class="log-meal" (click)="logMeal(r)">J'ai mangé ça</button>
+            @if (logged() === r.id) { <p id="logged" role="status" class="note">Ajouté aux repas d'aujourd'hui.</p> }
           </div>
         }
       }
@@ -55,6 +60,7 @@ export class RecettesComponent implements OnInit {
   cat = signal<Tab>('petit-dejeuner');
   open = signal<string | null>(null);
   favorites = signal<string[]>([]);
+  logged = signal<string | null>(null);
   extra = signal<Recipe[]>([]);
   list = computed<Recipe[]>(() => {
     const c = this.cat();
@@ -81,6 +87,13 @@ export class RecettesComponent implements OnInit {
     const next = this.isFav(id) ? this.favorites().filter(x => x !== id) : [...this.favorites(), id];
     this.favorites.set(next);
     await this.deps.db.saveSettings({ favorites: next });
+  }
+
+  /** Ajoute la recette aux repas du jour, sans chiffres ; l'XP part en silence comme pour un repas noté. */
+  async logMeal(r: Recipe) {
+    await saveMeal(this.deps, r.title, null);
+    await awardForMeal(this.deps);
+    this.logged.set(r.id);
   }
 
   more() {

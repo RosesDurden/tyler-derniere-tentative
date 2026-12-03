@@ -10,7 +10,7 @@ async function setup() {
   const flush = async () => { await f.whenStable(); await new Promise(r => setTimeout(r, 40)); await f.whenStable(); };
   await flush();
   const root = f.nativeElement as HTMLElement;
-  return { root, click: async (s: string) => { root.querySelector<HTMLElement>(s)!.click(); await flush(); } };
+  return { deps, root, click: async (s: string) => { root.querySelector<HTMLElement>(s)!.click(); await flush(); } };
 }
 
 describe('PlanComponent', () => {
@@ -47,5 +47,12 @@ describe('PlanComponent', () => {
     const { root, click } = await setup();
     await click('.plan-slot[data-slot="diner"] .fav-star');
     expect(root.querySelector('.plan-slot[data-slot="diner"] .fav-star')!.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('« J\'ai mangé ça » dans le plan : ajoute la recette aux repas du jour', async () => {
+    const { deps, root, click } = await setup();
+    await click('.plan-slot[data-slot="dejeuner"] .log-meal');
+    expect(root.querySelector('#logged')!.textContent).toMatch(/repas d'aujourd'hui/);
+    expect((await deps.db.listMeals('2026-12-01', '2026-12-01')).length).toBe(1);
   });
 });

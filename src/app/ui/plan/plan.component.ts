@@ -4,6 +4,8 @@ import { dayKey } from '../../core/dates';
 import { planFor, PlanSlot, SlotId } from '../../core/plan';
 import { Recipe } from '../../core/recipes';
 import { randomRecipe } from '../../core/recipes-gen';
+import { saveMeal } from '../../core/meals/estimate';
+import { awardForMeal } from '../../core/xp/xp';
 
 @Component({
   selector: 'app-plan',
@@ -24,6 +26,7 @@ import { randomRecipe } from '../../core/recipes-gen';
             <a class="recipe-link" [href]="'#/recettes?cat=' + s.recipe.category + '&open=' + s.recipe.id">{{ s.recipe.title }}</a>
             <small>{{ s.recipe.minutes }} min</small>
             <div class="plan-actions">
+              <button type="button" class="log-meal" [attr.aria-label]="'Ajouter aux repas du jour : ' + s.recipe.title" (click)="logMeal(s.recipe)">J'ai mangé ça</button>
               <button type="button" class="swap" [attr.aria-label]="'Remplacer : ' + s.recipe.title" (click)="swap(s)">Remplacer</button>
               <button type="button" class="fav-star" [attr.aria-pressed]="isFav(s.recipe.id)" [attr.aria-label]="(isFav(s.recipe.id) ? 'Retirer des favoris : ' : 'Ajouter aux favoris : ') + s.recipe.title" (click)="toggleFav(s.recipe.id)">{{ isFav(s.recipe.id) ? '★' : '☆' }}</button>
             </div>
@@ -32,6 +35,7 @@ import { randomRecipe } from '../../core/recipes-gen';
           }
         </section>
       }
+      @if (logged()) { <p id="logged" role="status" class="note">Ajouté aux repas d'aujourd'hui : {{ logged() }}.</p> }
       <button id="another-plan" type="button" (click)="newDay()">Une autre journée</button>
     </main>
   `,
@@ -43,6 +47,7 @@ export class PlanComponent implements OnInit {
   offset = signal(0);
   overrides = signal<Partial<Record<SlotId, Recipe>>>({});
   favorites = signal<string[]>([]);
+  logged = signal('');
   slots = computed<PlanSlot[]>(() =>
     planFor(dayKey(this.deps.now()), this.offset(), { sport: this.sport(), sortie: this.sortie() })
       .map(s => (this.overrides()[s.slot] && s.recipe ? { ...s, recipe: this.overrides()[s.slot]! } : s)));
@@ -54,6 +59,11 @@ export class PlanComponent implements OnInit {
     if (!s.recipe) return;
     const r = randomRecipe(s.recipe.category, s.recipe.id);
     this.overrides.update(o => ({ ...o, [s.slot]: r }));
+  }
+  async logMeal(r: Recipe) {
+    await saveMeal(this.deps, r.title, null);
+    await awardForMeal(this.deps);
+    this.logged.set(r.title);
   }
   isFav(id: string) { return this.favorites().includes(id); }
   async toggleFav(id: string) {

@@ -67,4 +67,18 @@ describe('RecettesComponent', () => {
     await new Promise(r => setTimeout(r, 60));
     expect((await deps.db.getSettings()).favorites[0]).toMatch(/^g:petit-dejeuner:\d+$/);
   });
+
+  it('quantités visibles et « pour N personne(s) » ; « J\'ai mangé ça » ajoute aux repas du jour, sans chiffres, avec XP', async () => {
+    const { deps, root, click } = await setup();
+    await click('.recipe-head');
+    expect(root.querySelector('.recipe-body .ingredients li')!.textContent).toContain(' : ');
+    expect(root.querySelector('.recipe-body .serves')!.textContent).toMatch(/Pour \d personne/);
+    await click('.log-meal');
+    expect(root.querySelector('#logged')!.textContent).toMatch(/repas d'aujourd'hui/);
+    const meals = await deps.db.listMeals('2026-12-01', '2026-12-01');
+    expect(meals.length).toBe(1);
+    expect(meals[0].text).toBe('Porridge banane-cannelle');
+    expect(meals[0].kcalMin).toBeNull();
+    expect((await deps.db.listXp('2026-12-01', '2026-12-01')).map(e => e.kind)).toEqual(['meal']);
+  });
 });

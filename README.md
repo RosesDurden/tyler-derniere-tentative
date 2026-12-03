@@ -97,3 +97,7 @@ Chaque tenue est aussi dessinée à plat, dans l'appli (formes simples et couleu
 - ★ à côté de chaque recette (écran Recettes et journée d'idées) : les favoris sont enregistrés dans tes réglages, **inclus dans l'export/import**, et listés dans l'onglet « ★ Favoris ».
 - « Remplacer » (journée d'idées) change une seule recette au hasard, dans la même catégorie.
 - « Plus d'idées » (Recettes) ajoute 4 nouvelles recettes. Elles sont **générées localement** à partir de listes d'ingrédients végétariens (des milliers de combinaisons, gratuit, hors ligne) ; une recette générée se retrouve par son identifiant (`g:catégorie:graine`), donc un favori reste identique après rechargement. Tests : végétarien, sans morale ni calories, structure valide, centaines de titres différents par catégorie.
+
+## Quantités et « J'ai mangé ça »
+- Chaque ingrédient a un ordre de grandeur en **mesures de cuisine** (« 1 petite poignée », « 2 carrés », « 3 cuillères à soupe », « 1 tranche »), pour 1 personne par défaut (« Pour N personnes » quand la recette en sert plusieurs). Volontairement pas de calories ; des grammes seulement pour les recettes de gâteaux à plusieurs. Testé pour toutes les recettes, y compris générées.
+- « J'ai mangé ça » (sur une recette ou dans la journée d'idées) l'ajoute aux repas du jour **sans chiffres** (comme « Noter sans chiffres ») et donne l'XP d'un repas noté, dans les mêmes limites.
