@@ -108,3 +108,6 @@ Il ne fait pas : de verdict, d'objectif, de total du jour en cours, de suggestio
 
 ## Photo du plat (`#/repas`)
 Un bouton « Photo du plat » ouvre l'appareil photo ; la photo est réduite puis envoyée à Claude (ta clé API) pour lister les aliments reconnus. Tu coches ce qui est juste, tu écris ce qui ne l'est pas, et la liste remplit le texte du repas ; l'estimation habituelle suit. Facultatif. La photo n'est ni enregistrée, ni sauvegardée, ni exportée. Les quantités ne se voient pas sur une photo : la fourchette reste une estimation.
+
+## Hébergement sur GitHub Pages
+`.github/workflows/pages.yml` construit l'appli avec `--base-href /tyler-derniere-tentative/`, vérifie le résultat (`check:dist`) et la publie à chaque mise à jour de `main`. Adresse : `https://rosesdurden.github.io/tyler-derniere-tentative/`. Réglage unique : Settings → Pages → Source : **GitHub Actions**. Une nouvelle adresse = un nouveau stockage sur le téléphone : exporter une sauvegarde avant, l'importer après.
