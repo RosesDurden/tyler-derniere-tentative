@@ -4,6 +4,19 @@ import { AiError, AiErrorKind, MODEL_LIGHT } from '../../core/ai/client';
 import { requestPersistence } from '../../core/persistence';
 import { Backup, VoiceId } from '../../core/types';
 import { dayKey } from '../../core/dates';
+import { MIN_PASS, SyncError, SyncErrorKind, pullSync, pushSync } from '../../core/sync/gist';
+
+const SYNC_MESSAGES: Record<SyncErrorKind, string> = {
+  'no-token': "Enregistre d'abord ton jeton GitHub.",
+  'no-gist': 'Rien à récupérer : envoie d\'abord depuis un appareil.',
+  'short-pass': `Le mot de passe doit faire au moins ${MIN_PASS} caractères.`,
+  auth: 'Le jeton GitHub est refusé (droit « gist » nécessaire).',
+  network: 'Pas de connexion internet.',
+  'wrong-passphrase': 'Ce mot de passe ne convient pas. Rien n\'a été modifié.',
+  invalid: 'Les données reçues sont illisibles. Rien n\'a été modifié.',
+  'too-big': 'La sauvegarde est trop volumineuse pour cette méthode.',
+  server: 'GitHub ne répond pas pour l\'instant.',
+};
 
 const MESSAGES: Record<AiErrorKind, string> = {
   'no-key': 'Aucune clé enregistrée.',
@@ -83,6 +96,29 @@ const VOICE_OPTIONS: { id: VoiceId; label: string }[] = [
         </label>
         @if (backupMessage()) { <p>{{ backupMessage() }}</p> }
       </section>
+
+      <section id="sync">
+        <h2>Synchroniser mes appareils (facultatif)</h2>
+        <p class="note">Envoie tes données <strong>et tes clés API</strong> dans un Gist GitHub privé, chiffré avec un mot de passe que tu choisis : GitHub ne voit que du texte illisible. Sans ce mot de passe, personne ne peut le lire, toi non plus : note-le. Il n'est jamais enregistré ici. Crée un jeton « classic » avec le seul droit <em>gist</em> sur github.com/settings/tokens.</p>
+        <input #tokBox id="sync-token" aria-label="Jeton GitHub" type="password" autocomplete="off" placeholder="Jeton GitHub (droit gist)"
+               [value]="syncTokenInput()" (input)="syncTokenInput.set($any($event.target).value)" />
+        <button id="sync-save-token" type="button" (click)="saveSyncToken(tokBox)">Enregistrer le jeton</button>
+        @if (syncTokenSaved()) { <p id="sync-token-saved">Jeton enregistré.</p> }
+        <input id="sync-pass" aria-label="Mot de passe de synchronisation" type="password" autocomplete="off" placeholder="Mot de passe de synchronisation"
+               [value]="syncPass()" (input)="syncPass.set($any($event.target).value)" />
+        <div class="row">
+          <button id="sync-push" type="button" [disabled]="syncBusy()" (click)="syncPush()">Envoyer depuis cet appareil</button>
+          <button id="sync-pull" type="button" class="quiet" [disabled]="syncBusy()" (click)="syncPullAsk.set(true)">Récupérer sur cet appareil</button>
+        </div>
+        @if (syncPullAsk()) {
+          <div id="sync-pull-box" role="alert" class="note">
+            <p>Récupérer remplace les données de cet appareil (et ses clés API) par celles du Gist.</p>
+            <button id="sync-pull-confirm" type="button" (click)="syncPull()">Oui, remplacer</button>
+            <button type="button" class="quiet" (click)="syncPullAsk.set(false)">Non, garder</button>
+          </div>
+        }
+        @if (syncMessage()) { <p id="sync-msg" role="status">{{ syncMessage() }}</p> }
+      </section>
     </main>
   `,
 })
@@ -98,6 +134,14 @@ export class SettingsComponent implements OnInit {
   memory = signal<string | null>(null);
   reminderTime = signal('');
   showXp = signal(true);
+  syncTokenInput = signal('');
+  syncTokenSaved = signal(false);
+  syncPass = signal('');
+  syncBusy = signal(false);
+  syncMessage = signal('');
+  syncPullAsk = signal(false);
+  /** Remplaçable dans les tests. */
+  syncFetch: typeof fetch = (...a) => fetch(...a);
   imageKeyInput = signal('');
   maskedImageKey = signal<string | null>(null);
 
@@ -109,6 +153,7 @@ export class SettingsComponent implements OnInit {
     this.memory.set((await this.deps.db.getMemory())?.summary ?? null);
     this.maskedKey.set(s.apiKey ? s.apiKey.slice(-4) : null);
     this.maskedImageKey.set(s.imageKey ? s.imageKey.slice(-4) : null);
+    this.syncTokenSaved.set(!!s.syncToken);
     this.storageProtected.set(await requestPersistence());
   }
 
@@ -183,5 +228,29 @@ export class SettingsComponent implements OnInit {
     } catch {
       this.backupMessage.set("Ce fichier n'est pas une sauvegarde valide.");
     }
+  }
+
+  async saveSyncToken(box: HTMLInputElement) {
+    const t = this.syncTokenInput().trim();
+    if (!t) return;
+    await this.deps.db.saveSettings({ syncToken: t });
+    this.syncTokenInput.set(''); box.value = '';
+    this.syncTokenSaved.set(true);
+  }
+
+  private async runSync(job: () => Promise<{ savedAt: string }>, done: (savedAt: string) => string) {
+    this.syncBusy.set(true); this.syncMessage.set('…');
+    try { this.syncMessage.set(done((await job()).savedAt)); }
+    catch (e) { this.syncMessage.set(SYNC_MESSAGES[e instanceof SyncError ? e.kind : 'server']); }
+    finally { this.syncBusy.set(false); }
+  }
+  syncPush() { return this.runSync(() => pushSync(this.deps, this.syncPass(), this.syncFetch), () => 'Envoyé, chiffré.'); }
+  async syncPull() {
+    this.syncPullAsk.set(false);
+    await this.runSync(() => pullSync(this.deps, this.syncPass(), this.syncFetch), () => 'Données et clés récupérées.');
+    const s = await this.deps.db.getSettings();
+    this.voice.set(s.voice); this.showXp.set(s.showXp); this.reminderTime.set(s.reminderTime ?? '');
+    this.maskedKey.set(s.apiKey ? s.apiKey.slice(-4) : null);
+    this.maskedImageKey.set(s.imageKey ? s.imageKey.slice(-4) : null);
   }
 }

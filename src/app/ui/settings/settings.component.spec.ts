@@ -185,3 +185,48 @@ describe('SettingsComponent clé des images', () => {
     expect(root.textContent).not.toContain('sk-image-1234');
   });
 });
+
+describe('SettingsComponent synchronisation', () => {
+  const settled = async (root: HTMLElement, flush: () => Promise<void>) => {
+    for (let i = 0; i < 100 && (root.querySelector('#sync-msg')?.textContent ?? '…') === '…'; i++) await flush();
+  };
+  function fakeGithub() {
+    let stored = '';
+    return (async (url: string, init: RequestInit = {}) => {
+      const path = url.replace('https://api.github.com', ''); const method = init.method ?? 'GET';
+      const json = (o: unknown, st = 200) => new Response(JSON.stringify(o), { status: st });
+      if (method === 'POST') { stored = JSON.parse(init.body as string).files['compagnon.enc.json'].content; return json({ id: 'g1' }, 201); }
+      if (method === 'GET' && path.startsWith('/gists?')) return json(stored ? [{ id: 'g1', files: { 'compagnon.enc.json': {} } }] : []);
+      if (method === 'GET') return json({ id: 'g1', files: { 'compagnon.enc.json': { content: stored } } });
+      return json({}, 500);
+    }) as unknown as typeof fetch;
+  }
+  it("enregistre le jeton, envoie, puis récupère après confirmation ; message calme si le mot de passe est faux", async () => {
+    const { deps, fixture, root, flush } = await setup();
+    fixture.componentInstance.syncFetch = fakeGithub();
+    await deps.db.saveSettings({ apiKey: 'sk-secret' });
+    type(root.querySelector<HTMLInputElement>('#sync-token')!, 'ghp_x'); await flush();
+    root.querySelector<HTMLElement>('#sync-save-token')!.click(); await flush();
+    expect(root.querySelector('#sync-token-saved')).not.toBeNull();
+    expect((await deps.db.getSettings()).syncToken).toBe('ghp_x');
+    type(root.querySelector<HTMLInputElement>('#sync-pass')!, 'mot de passe solide'); await flush();
+    root.querySelector<HTMLElement>('#sync-push')!.click(); await flush(); await settled(root, flush);
+    expect(root.querySelector('#sync-msg')!.textContent).toContain('Envoyé');
+    await deps.db.saveSettings({ apiKey: 'sk-changed' });
+    root.querySelector<HTMLElement>('#sync-pull')!.click(); await flush();
+    expect(root.querySelector('#sync-pull-box')).not.toBeNull();
+    expect((await deps.db.getSettings()).apiKey).toBe('sk-changed');
+    root.querySelector<HTMLElement>('#sync-pull-confirm')!.click(); await flush(); await settled(root, flush);
+    expect(root.querySelector('#sync-msg')!.textContent).toContain('récupérées');
+    expect((await deps.db.getSettings()).apiKey).toBe('sk-secret');
+    type(root.querySelector<HTMLInputElement>('#sync-pass')!, 'un autre mot de passe'); await flush();
+    root.querySelector<HTMLElement>('#sync-pull')!.click(); await flush();
+    root.querySelector<HTMLElement>('#sync-pull-confirm')!.click(); await flush(); await settled(root, flush);
+    expect(root.querySelector('#sync-msg')!.textContent).toContain('Rien n');
+  });
+  it("le jeton GitHub ne figure pas dans l'export de sauvegarde", async () => {
+    const { deps } = await setup();
+    await deps.db.saveSettings({ syncToken: 'ghp_secret' });
+    expect(JSON.stringify(await deps.db.exportAll())).not.toContain('ghp_secret');
+  });
+});

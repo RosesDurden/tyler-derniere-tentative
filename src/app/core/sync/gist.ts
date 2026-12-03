@@ -1,0 +1,95 @@
+import { Deps } from '../deps';
+import { Backup } from '../types';
+import { decryptText, encryptText } from './crypto';
+
+export const SYNC_FILE = 'compagnon.enc.json';
+export const MIN_PASS = 8;
+export type SyncErrorKind = 'no-token' | 'no-gist' | 'short-pass' | 'auth' | 'network' | 'wrong-passphrase' | 'invalid' | 'too-big' | 'server';
+export class SyncError extends Error { constructor(public kind: SyncErrorKind) { super(kind); this.name = 'SyncError'; } }
+
+export interface SyncPayload { v: 1; savedAt: string; backup: Backup; apiKey: string | null; imageKey: string | null }
+type F = typeof fetch;
+
+/** Données + clés API (jamais le jeton GitHub ni le mot de passe), le tout chiffré avant de quitter le téléphone. */
+export async function buildPayload(deps: Deps): Promise<SyncPayload> {
+  const s = await deps.db.getSettings();
+  return { v: 1, savedAt: deps.now().toISOString(), backup: await deps.db.exportAll(), apiKey: s.apiKey, imageKey: s.imageKey };
+}
+
+async function call(token: string, f: F, path: string, init: RequestInit = {}): Promise<any> {
+  let res: Response;
+  try {
+    res = await f('https://api.github.com' + path, { ...init, headers: {
+      authorization: `Bearer ${token}`, accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28',
+      ...(init.body ? { 'content-type': 'application/json' } : {}),
+    } });
+  } catch { throw new SyncError('network'); }
+  if (res.status === 401 || res.status === 403) throw new SyncError('auth');
+  if (res.status === 404) throw new SyncError('no-gist');
+  if (!res.ok) throw new SyncError('server');
+  try { return await res.json(); } catch { throw new SyncError('server'); }
+}
+
+async function findGistId(token: string, f: F): Promise<string | null> {
+  for (let page = 1; page <= 5; page++) {
+    const list = await call(token, f, `/gists?per_page=100&page=${page}`);
+    if (!Array.isArray(list)) throw new SyncError('server');
+    const hit = list.find((g: any) => g?.files && g.files[SYNC_FILE]);
+    if (hit) return hit.id;
+    if (list.length < 100) break;
+  }
+  return null;
+}
+
+async function cfg(deps: Deps, pass: string) {
+  const s = await deps.db.getSettings();
+  if (!s.syncToken) throw new SyncError('no-token');
+  if (pass.length < MIN_PASS) throw new SyncError('short-pass');
+  return { token: s.syncToken, gistId: s.syncGistId ?? null };
+}
+
+/** Envoie l'état de cet appareil : remplace le contenu du Gist. */
+export async function pushSync(deps: Deps, pass: string, f: F = (...a) => fetch(...a)): Promise<{ savedAt: string }> {
+  const { token, gistId: known } = await cfg(deps, pass);
+  const payload = await buildPayload(deps);
+  const content = await encryptText(JSON.stringify(payload), pass);
+  const files = { [SYNC_FILE]: { content } };
+  let id = known ?? await findGistId(token, f);
+  if (id) {
+    try { await call(token, f, `/gists/${id}`, { method: 'PATCH', body: JSON.stringify({ files }) }); }
+    catch (e) {
+      if (!(e instanceof SyncError && e.kind === 'no-gist')) throw e;
+      id = null; // le Gist enregistré n'existe plus : on en recrée un
+    }
+  }
+  if (!id) {
+    const made = await call(token, f, '/gists', { method: 'POST', body: JSON.stringify({ description: 'Compagnon du soir (chiffré)', public: false, files }) });
+    if (!made?.id) throw new SyncError('server');
+    id = made.id as string;
+  }
+  await deps.db.saveSettings({ syncGistId: id, syncLastPush: payload.savedAt });
+  return { savedAt: payload.savedAt };
+}
+
+/** Récupère l'état envoyé : remplace les données de cet appareil, et les clés API si elles sont présentes. */
+export async function pullSync(deps: Deps, pass: string, f: F = (...a) => fetch(...a)): Promise<{ savedAt: string }> {
+  const { token, gistId: known } = await cfg(deps, pass);
+  const id = known ?? await findGistId(token, f);
+  if (!id) throw new SyncError('no-gist');
+  const gist = await call(token, f, `/gists/${id}`);
+  const file = gist?.files?.[SYNC_FILE];
+  if (!file) throw new SyncError('no-gist');
+  if (file.truncated || typeof file.content !== 'string') throw new SyncError('too-big');
+  let payload: any;
+  try { payload = JSON.parse(await decryptText(file.content, pass)); }
+  catch (e) { throw new SyncError((e as Error).message === 'sync-wrong-passphrase' ? 'wrong-passphrase' : 'invalid'); }
+  const keyOk = (k: unknown) => k === null || (typeof k === 'string' && k.length > 0 && k.length < 500);
+  if (!payload || payload.v !== 1 || typeof payload.savedAt !== 'string' || !keyOk(payload.apiKey) || !keyOk(payload.imageKey)) throw new SyncError('invalid');
+  try { await deps.db.importAll(payload.backup); } catch { throw new SyncError('invalid'); }
+  await deps.db.saveSettings({
+    syncGistId: id,
+    ...(payload.apiKey ? { apiKey: payload.apiKey } : {}),
+    ...(payload.imageKey ? { imageKey: payload.imageKey } : {}),
+  });
+  return { savedAt: payload.savedAt };
+}

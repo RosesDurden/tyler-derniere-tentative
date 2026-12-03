@@ -111,3 +111,6 @@ Deux boutons : « Prendre une photo » (appareil) ou « Choisir une photo » (ph
 
 ## Hébergement sur GitHub Pages
 `.github/workflows/pages.yml` construit l'appli avec `--base-href /tyler-derniere-tentative/`, vérifie le résultat (`check:dist`) et la publie à chaque mise à jour de `main`. Adresse : `https://rosesdurden.github.io/tyler-derniere-tentative/`. Réglage unique : Settings → Pages → Source : **GitHub Actions**. Une nouvelle adresse = un nouveau stockage sur le téléphone : exporter une sauvegarde avant, l'importer après.
+
+## Synchroniser mes appareils (Réglages)
+Facultatif, sans serveur à toi : un **Gist GitHub privé** contient une sauvegarde **chiffrée** (PBKDF2-SHA256 + AES-GCM, dans le navigateur) avec **tes données et tes clés API**. Le mot de passe de synchronisation, choisi par toi (8 caractères minimum), n'est jamais enregistré : s'il est perdu, la sauvegarde est illisible. Sur chaque appareil, il faut un jeton GitHub « classic » avec le seul droit `gist` (enregistré sur l'appareil, jamais envoyé ni sauvegardé). « Envoyer » remplace le contenu du Gist ; « Récupérer » remplace les données de l'appareil, après confirmation, et ne touche à rien si le mot de passe est faux. Dernier envoi gagnant : pas de fusion automatique. CSP : `api.github.com` ajouté.
