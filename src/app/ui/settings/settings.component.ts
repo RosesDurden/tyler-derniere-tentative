@@ -48,6 +48,12 @@ const VOICE_OPTIONS: { id: VoiceId; label: string }[] = [
       </section>
 
       <section>
+        <h2>XP</h2>
+        <label><input id="show-xp" type="checkbox" aria-label="Afficher l'XP sur l'écran Muscu" [checked]="showXp()" (change)="setShowXp($any($event.target).checked)" /> Afficher l'XP sur l'écran Muscu</label>
+        <p class="note">L'XP ne baisse jamais. Tu peux la masquer quand tu veux : elle continue de s'accumuler en silence.</p>
+      </section>
+
+      <section>
         <h2>Rappel du soir</h2>
         <input id="reminder-time" aria-label="Heure du rappel" type="time" [value]="reminderTime()" (change)="setReminder($any($event.target).value)" />
         <a href="#/rappel">Créer le rappel (guide pas à pas)</a>
@@ -82,10 +88,12 @@ export class SettingsComponent implements OnInit {
   backupMessage = signal('');
   memory = signal<string | null>(null);
   reminderTime = signal('');
+  showXp = signal(true);
 
   async ngOnInit() {
     const s = await this.deps.db.getSettings();
     this.voice.set(s.voice);
+    this.showXp.set(s.showXp);
     this.reminderTime.set(s.reminderTime ?? '');
     this.memory.set((await this.deps.db.getMemory())?.summary ?? null);
     this.maskedKey.set(s.apiKey ? s.apiKey.slice(-4) : null);
@@ -119,6 +127,11 @@ export class SettingsComponent implements OnInit {
   async setReminder(v: string) {
     this.reminderTime.set(v);
     await this.deps.db.saveSettings({ reminderTime: v || null });
+  }
+
+  async setShowXp(v: boolean) {
+    this.showXp.set(v);
+    await this.deps.db.saveSettings({ showXp: v });
   }
 
   async setVoice(v: VoiceId) {

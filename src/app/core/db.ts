@@ -1,5 +1,5 @@
 import { openDB, IDBPDatabase } from 'idb';
-import { Backup, ChatMessage, ID, Meal, MemoryNote, Settings, VOICE_IDS, WorkoutSet, Win } from './types';
+import { Backup, ChatMessage, ID, Meal, MemoryNote, Settings, VOICE_IDS, WorkoutSet, Win, XpEvent } from './types';
 
 export interface AppDb {
   getSettings(): Promise<Settings>;
@@ -19,13 +19,15 @@ export interface AppDb {
   listWins(fromDayKey: string, toDayKey: string): Promise<Win[]>;
   /** Les plus récentes d'abord. */
   listRecentWins(limit: number): Promise<Win[]>;
+  addXp(e: XpEvent): Promise<void>;
+  listXp(fromDayKey: string, toDayKey: string): Promise<XpEvent[]>;
   getMemory(): Promise<MemoryNote | null>;
   saveMemory(summary: string, now: Date): Promise<void>;
   exportAll(): Promise<Backup>;
   importAll(b: Backup): Promise<void>;
 }
 
-const DEFAULTS: Settings = { apiKey: null, reminderTime: null, voice: 'batman' };
+const DEFAULTS: Settings = { apiKey: null, reminderTime: null, voice: 'batman', showXp: true };
 
 const isStr = (v: unknown): v is string => typeof v === 'string' && v.length > 0;
 const isKcal = (v: unknown) => v === null || (Number.isInteger(v) && (v as number) > 0);
@@ -56,11 +58,15 @@ export function validateBackup(b: any): asserts b is Backup {
   for (const w of opt(b.wins)) {
     if (!isObj(w) || !isStr(w.id) || !isDay(w.dayKey) || !isStr(w.createdAt) || !isStr(w.text) || w.text.length > 280) bad();
   }
+  for (const e of opt(b.xp)) {
+    if (!isObj(e) || !isStr(e.id) || !isDay(e.dayKey) || !isStr(e.createdAt) || !['set', 'session', 'win'].includes(e.kind)
+      || !Number.isInteger(e.points) || e.points < 0 || e.points > 100) bad();
+  }
   if (b.memory !== null && b.memory !== undefined && !(isObj(b.memory) && typeof b.memory.summary === 'string' && typeof b.memory.updatedAt === 'string')) bad();
 }
 
 export async function openAppDb(name = 'compagnon'): Promise<AppDb> {
-  const db: IDBPDatabase = await openDB(name, 2, {
+  const db: IDBPDatabase = await openDB(name, 3, {
     upgrade(d, oldVersion) {
       if (oldVersion < 1) {
         d.createObjectStore('settings');
@@ -72,7 +78,10 @@ export async function openAppDb(name = 'compagnon'): Promise<AppDb> {
         d.createObjectStore('sets', { keyPath: 'id' }).createIndex('dayKey', 'dayKey');
         d.createObjectStore('wins', { keyPath: 'id' }).createIndex('dayKey', 'dayKey');
       }
-      // Versions suivantes : « if (oldVersion < 3) { … } » sans toucher aux données existantes.
+      if (oldVersion < 3) {
+        d.createObjectStore('xp', { keyPath: 'id' }).createIndex('dayKey', 'dayKey');
+      }
+      // Versions suivantes : « if (oldVersion < 4) { … } » sans toucher aux données existantes.
     },
   });
 
@@ -124,6 +133,11 @@ export async function openAppDb(name = 'compagnon'): Promise<AppDb> {
       const all: Win[] = await db.getAll('wins');
       return all.sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, limit);
     },
+    async addXp(e) { await db.put('xp', e); },
+    async listXp(from, to) {
+      const all: XpEvent[] = await db.getAllFromIndex('xp', 'dayKey', IDBKeyRange.bound(from, to));
+      return all.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    },
     async getMemory() {
       const m: MemoryNote | undefined = await db.get('memory', 'main');
       return m && m.summary ? m : null;
@@ -144,11 +158,12 @@ export async function openAppDb(name = 'compagnon'): Promise<AppDb> {
         memory: (await db.get('memory', 'main')) ?? null,
         sets: await db.getAll('sets'),
         wins: await db.getAll('wins'),
+        xp: await db.getAll('xp'),
       };
     },
     async importAll(b) {
       validateBackup(b);
-      const tx = db.transaction(['messages', 'meals', 'memory', 'settings', 'sets', 'wins'], 'readwrite');
+      const tx = db.transaction(['messages', 'meals', 'memory', 'settings', 'sets', 'wins', 'xp'], 'readwrite');
       await tx.objectStore('messages').clear();
       await tx.objectStore('meals').clear();
       await tx.objectStore('memory').clear();
@@ -156,6 +171,11 @@ export async function openAppDb(name = 'compagnon'): Promise<AppDb> {
       await tx.objectStore('wins').clear();
       for (const m of b.messages) await tx.objectStore('messages').put(m);
       for (const m of b.meals) await tx.objectStore('meals').put(m);
+      // Une sauvegarde sans champ XP (ancienne) laisse l'XP existante intacte : elle ne redescend jamais.
+      if (b.xp !== undefined) {
+        await tx.objectStore('xp').clear();
+        for (const e of b.xp) await tx.objectStore('xp').put(e);
+      }
       for (const s of b.sets ?? []) await tx.objectStore('sets').put(s);
       for (const w of b.wins ?? []) await tx.objectStore('wins').put(w);
       if (b.memory) await tx.objectStore('memory').put(b.memory, 'main');

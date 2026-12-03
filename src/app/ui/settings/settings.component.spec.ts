@@ -17,6 +17,18 @@ async function setup(storagePersist: boolean | undefined = true) {
 }
 afterEach(() => vi.unstubAllGlobals());
 
+describe('SettingsComponent XP', () => {
+  it("l'interrupteur d'XP est allumé par défaut et se coupe d'un toucher", async () => {
+    const { deps, root, flush } = await setup();
+    const box = root.querySelector<HTMLInputElement>('#show-xp')!;
+    expect(box.checked).toBe(true);
+    expect(box.getAttribute('aria-label') ?? root.querySelector('label[for="show-xp"]')?.textContent).toBeTruthy();
+    box.click();
+    await flush();
+    expect((await deps.db.getSettings()).showXp).toBe(false);
+  });
+});
+
 describe('SettingsComponent', () => {
   it("l'adresse du fichier exporté n'est révoquée qu'après un délai (Safari annule sinon le téléchargement)", async () => {
     const revoke = vi.fn();

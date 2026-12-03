@@ -2,6 +2,7 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { DEPS } from '../../core/deps';
 import { dayKey } from '../../core/dates';
 import { WorkoutSet } from '../../core/types';
+import { awardForSet, levelFor, totalXp } from '../../core/xp/xp';
 import { exerciseNames, formatSet, groupByExercise, lastTime, parseSetInput, pastSessions, saveSet } from '../../core/workout/sets';
 
 export function dayLabel(key: string): string {
@@ -16,6 +17,13 @@ export function dayLabel(key: string): string {
     <main class="screen muscu">
       <a href="#/">← Accueil</a>
       <h1>Muscu</h1>
+      @if (showXp()) {
+        <section id="xp">
+          <p>Niveau {{ level().level }} · {{ level().name }} · {{ xp() }} XP</p>
+          <progress [value]="level().progress" max="1" aria-label="Progression du niveau"></progress>
+        </section>
+        @if (gain() > 0) { <p id="xp-gain" role="status">+{{ gain() }} XP</p> }
+      }
 
       <input id="set-exercise" aria-label="Exercice" list="exercise-names" placeholder="Exercice"
              [value]="exercise()" (input)="exercise.set($any($event.target).value)" />
@@ -70,6 +78,10 @@ export class MuscuComponent implements OnInit {
   reps = signal('');
   weight = signal('');
   hint = signal(false);
+  showXp = signal(true);
+  xp = signal(0);
+  gain = signal(0);
+  level = computed(() => levelFor(this.xp()));
   open = signal<string | null>(null);
   private all = signal<WorkoutSet[]>([]);
   private todayKey = () => dayKey(this.deps.now());
@@ -79,8 +91,14 @@ export class MuscuComponent implements OnInit {
   sessions = computed(() => pastSessions(this.all(), this.todayKey()));
   previous = computed(() => (this.exercise().trim() ? lastTime(this.all(), this.exercise(), this.todayKey()) : null));
 
-  async ngOnInit() { await this.refresh(); }
-  private async refresh() { this.all.set(await this.deps.db.listSets('0000-01-01', '9999-12-31')); }
+  async ngOnInit() {
+    this.showXp.set((await this.deps.db.getSettings()).showXp);
+    await this.refresh();
+  }
+  private async refresh() {
+    this.all.set(await this.deps.db.listSets('0000-01-01', '9999-12-31'));
+    this.xp.set(totalXp(await this.deps.db.listXp('0000-01-01', '9999-12-31')));
+  }
 
   format = formatSet;
   label = dayLabel;
@@ -97,6 +115,7 @@ export class MuscuComponent implements OnInit {
     this.busy = true;
     try {
       await saveSet(this.deps, p);
+      this.gain.set(await awardForSet(this.deps));
       this.reps.set('');
       await this.refresh();
     } finally { this.busy = false; }

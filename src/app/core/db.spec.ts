@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { openAppDb, AppDb } from './db';
 import { openDB } from 'idb';
-import { ChatMessage, Meal, WorkoutSet, Win } from './types';
+import { ChatMessage, Meal, WorkoutSet, Win, XpEvent } from './types';
 
 let n = 0;
 let db: AppDb;
@@ -15,6 +15,58 @@ const meal = (id: string, dayKey: string): Meal =>
 const wset = (id: string, dayKey: string, exercise = 'Squat', reps = 8, weightKg: number | null = 40): WorkoutSet =>
   ({ id, dayKey, createdAt: dayKey + 'T18:00:00.000Z', exercise, reps, weightKg });
 const win = (id: string, dayKey: string, text = id): Win => ({ id, dayKey, createdAt: dayKey + 'T21:00:00.000Z', text });
+
+const xp = (id: string, dayKey: string, points = 5, kind: XpEvent['kind'] = 'set'): XpEvent =>
+  ({ id, dayKey, createdAt: dayKey + 'T18:00:00.000Z', kind, points });
+
+describe('AppDb XP', () => {
+  it('journal XP : ajout et liste par jours', async () => {
+    await db.addXp(xp('a', '2026-11-30')); await db.addXp(xp('b', '2026-12-01')); await db.addXp(xp('c', '2026-12-03'));
+    expect((await db.listXp('2026-12-01', '2026-12-02')).map(e => e.id)).toEqual(['b']);
+  });
+  it("supprimer séries et victoires ne touche jamais l'XP", async () => {
+    await db.addSet(wset('s1', '2026-12-01')); await db.addXp(xp('a', '2026-12-01'));
+    await db.deleteSet('s1');
+    expect((await db.listXp('2026-12-01', '2026-12-01')).length).toBe(1);
+  });
+  it("la sauvegarde contient l'XP et la restaure", async () => {
+    await db.addXp(xp('a', '2026-12-01', 25, 'session'));
+    const b = await db.exportAll();
+    expect(b.xp!.length).toBe(1);
+    await db.importAll({ ...b, xp: [xp('z', '2026-12-02')] });
+    expect((await db.listXp('0000-01-01', '9999-12-31')).map(e => e.id)).toEqual(['z']);
+  });
+  it("une sauvegarde sans champ XP (ancienne) garde l'XP existante : elle ne redescend jamais", async () => {
+    await db.addXp(xp('a', '2026-12-01', 25, 'session'));
+    await db.importAll({ version: 1, exportedAt: 'x', reminderTime: null, voice: 'doux', messages: [], meals: [], memory: null });
+    expect((await db.listXp('0000-01-01', '9999-12-31')).length).toBe(1);
+  });
+  it.each([
+    ['genre inconnu', (e: any) => { e.kind = 'bonus'; }],
+    ['points négatifs', (e: any) => { e.points = -5; }],
+    ['points trop grands', (e: any) => { e.points = 101; }],
+    ['jour mal formé', (e: any) => { e.dayKey = '2026-1-5'; }],
+  ])("sauvegarde invalide (%s) : rien n'est effacé", async (_n, breakIt) => {
+    await db.addXp(xp('keep', '2026-12-01'));
+    const e: any = xp('bad', '2026-12-01'); breakIt(e);
+    await expect(db.importAll({ version: 1, exportedAt: 'x', reminderTime: null, voice: 'doux', messages: [], meals: [], memory: null, xp: [e] } as any)).rejects.toThrow();
+    expect((await db.listXp('0000-01-01', '9999-12-31')).map(x => x.id)).toEqual(['keep']);
+  });
+  it('migration v2 → v3 : séries et victoires conservées, magasin XP créé', async () => {
+    const name = 'migrate2-' + n++;
+    const old = await openDB(name, 2, { upgrade(d) {
+      d.createObjectStore('settings'); d.createObjectStore('messages', { keyPath: 'id' }).createIndex('sessionId', 'sessionId');
+      d.createObjectStore('meals', { keyPath: 'id' }).createIndex('dayKey', 'dayKey'); d.createObjectStore('memory');
+      d.createObjectStore('sets', { keyPath: 'id' }).createIndex('dayKey', 'dayKey'); d.createObjectStore('wins', { keyPath: 'id' }).createIndex('dayKey', 'dayKey');
+    } });
+    await old.put('sets', wset('s1', '2026-12-01'));
+    old.close();
+    const migrated = await openAppDb(name);
+    expect((await migrated.listSets('2026-12-01', '2026-12-01')).length).toBe(1);
+    await migrated.addXp(xp('a', '2026-12-01'));
+    expect((await migrated.listXp('2026-12-01', '2026-12-01')).length).toBe(1);
+  });
+});
 
 describe('AppDb lots 2 et 3', () => {
   it('séries : ajout, liste par jours (bornes incluses), suppression', async () => {
@@ -84,10 +136,10 @@ describe('AppDb lots 2 et 3', () => {
 
 describe('AppDb', () => {
   it('réglages par défaut puis fusionnés', async () => {
-    expect(await db.getSettings()).toEqual({ apiKey: null, reminderTime: null, voice: 'batman' });
+    expect(await db.getSettings()).toEqual({ apiKey: null, reminderTime: null, voice: 'batman', showXp: true });
     await db.saveSettings({ apiKey: 'sk-1' });
     const s = await db.saveSettings({ voice: 'tyler' });
-    expect(s).toEqual({ apiKey: 'sk-1', reminderTime: null, voice: 'tyler' });
+    expect(s).toEqual({ apiKey: 'sk-1', reminderTime: null, voice: 'tyler', showXp: true });
     expect(await db.getSettings()).toEqual(s);
   });
   it("messages d'une session dans l'ordre, feedback enregistré", async () => {
@@ -139,7 +191,7 @@ describe('AppDb', () => {
     expect((await db.listMeals('2026-12-01', '2026-12-03')).map(m => m.id)).toEqual(['new']);
     expect(await db.listSessionMessages('s1')).toEqual([]);
     expect((await db.listSessionMessages('s9')).length).toBe(1);
-    expect(await db.getSettings()).toEqual({ apiKey: 'sk-keep', reminderTime: '22:00', voice: 'doux' });
+    expect(await db.getSettings()).toEqual({ apiKey: 'sk-keep', reminderTime: '22:00', voice: 'doux', showXp: true });
     expect((await db.getMemory())!.summary).toBe('m');
   });
   describe('sauvegarde invalide : rien n\'est effacé', () => {

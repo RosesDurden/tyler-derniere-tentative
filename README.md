@@ -31,6 +31,8 @@ npm run check:dist
 3. **Lot 3 — Confiance et bilan** : « Ce qui va bien » (journal), rappel d'une victoire passée sur l'écran du coach, bilan des 7 derniers jours **à la demande** (forces d'abord ; ni repas, ni calories, ni charges ; repli local si l'IA est indisponible ou si son texte juge).
 4. Lot 4 — Photos (peut-être jamais).
 
+Ajout demandé par la personne : **XP** sur l'écran Muscu (gestes seulement, ne baisse jamais, plafond quotidien, interrupteur dans Réglages) — voir la conception des lots 2 et 3.
+
 Conception des lots 2 et 3 : [docs/superpowers/specs/2026-12-02-lots-2-3-design.md](docs/superpowers/specs/2026-12-02-lots-2-3-design.md) · Guide d'installation iPhone : [docs/guide-iphone.md](docs/guide-iphone.md)
 
 La base de données est en version 2 : au premier lancement après mise à jour, les nouveaux espaces (séries, victoires) sont créés sans toucher aux données existantes.
@@ -55,7 +57,8 @@ La base de données est en version 2 : au premier lancement après mise à jour,
 9. Muscu : ajouter deux séries (une avec charge, une sans) ; revenir un autre jour → « La dernière fois » s'affiche sous l'exercice ; supprimer une série.
 10. Ce qui va bien : noter une phrase ; ouvrir « Ça ne va pas ce soir » → « Un jour, tu avais noté : … » ; « Une autre » apparaît s'il y a plusieurs victoires.
 11. Bilan : rien ne s'affiche tant qu'on n'a pas touché « Voir le bilan » ; avec des notes, un texte bienveillant sans chiffre ; en mode avion, un bilan simple de ce qui a été noté.
-12. Sauvegarde : exporter, puis importer sur le même téléphone → séries et victoires reviennent. (Importer une sauvegarde faite avant le lot 2 remplace tout, séries et victoires comprises.)
+12. XP : ajouter une série → « +25 XP » (première du jour) puis « +5 XP » ; supprimer la série ne retire rien ; Réglages → décocher « Afficher l'XP » → plus rien sur l'écran Muscu.
+13. Sauvegarde : exporter, puis importer sur le même téléphone → séries et victoires reviennent. (Importer une sauvegarde faite avant le lot 2 remplace tout, séries et victoires comprises.)
 
 ## Vérifié sur iPhone
 

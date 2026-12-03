@@ -40,6 +40,14 @@ describe('BienComponent', () => {
     expect(root.querySelector('.win-item')).toBeNull();
   });
 
+  it("noter une chose qui va bien rapporte de l'XP, sans rien en afficher sur cet écran", async () => {
+    const { deps, root, click } = await setup();
+    type(root.querySelector<HTMLTextAreaElement>('#win-text')!, 'Une marche');
+    await click('#add-win');
+    expect((await deps.db.listXp('2026-12-01', '2026-12-01')).map(e => [e.kind, e.points])).toEqual([['win', 15]]);
+    expect(root.textContent).not.toMatch(/XP|niveau/i);
+  });
+
   it('limite la longueur à 280 caractères sans rien reprocher', async () => {
     const { root } = await setup();
     expect(root.querySelector('#win-text')!.getAttribute('maxlength')).toBe('280');

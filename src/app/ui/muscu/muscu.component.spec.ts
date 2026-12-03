@@ -7,8 +7,9 @@ import { WorkoutSet } from '../../core/types';
 const past = (id: string, dayKey: string, exercise: string, reps: number, weightKg: number | null): WorkoutSet =>
   ({ id, dayKey, createdAt: dayKey + 'T18:00:00.000Z', exercise, reps, weightKg });
 
-async function setup(seed: WorkoutSet[] = []) {
+async function setup(seed: WorkoutSet[] = [], prep?: (deps: any) => Promise<void>) {
   const deps = await makeTestDeps();
+  if (prep) await prep(deps);
   for (const s of seed) await deps.db.addSet(s);
   TestBed.configureTestingModule({ imports: [MuscuComponent], providers: [{ provide: DEPS, useValue: deps }] });
   const fixture = TestBed.createComponent(MuscuComponent);
@@ -24,6 +25,59 @@ async function setup(seed: WorkoutSet[] = []) {
   };
   return { deps, root, flush, click, fill };
 }
+
+describe('MuscuComponent XP', () => {
+  it('première série du jour : +25 XP, niveau et total affichés ; la suivante : +5', async () => {
+    const { root, click, fill } = await setup();
+    await fill('Squat', '8', '40');
+    await click('#add-set');
+    expect(root.querySelector('#xp-gain')!.textContent).toContain('+25 XP');
+    expect(root.querySelector('#xp')!.textContent).toContain('Niveau 1');
+    expect(root.querySelector('#xp')!.textContent).toContain('Premier pas');
+    expect(root.querySelector('#xp')!.textContent).toContain('25 XP');
+    expect(root.querySelector('#xp progress')).not.toBeNull();
+    await fill('Squat', '8', '40');
+    await click('#add-set');
+    expect(root.querySelector('#xp-gain')!.textContent).toContain('+5 XP');
+    expect(root.querySelector('#xp')!.textContent).toContain('30 XP');
+  });
+
+  it("supprimer une série ne fait jamais baisser l'XP", async () => {
+    const { root, click, fill } = await setup();
+    await fill('Squat', '8', '40');
+    await click('#add-set');
+    await click('.delete-set');
+    expect(root.querySelector('#xp')!.textContent).toContain('25 XP');
+  });
+
+  it('interrupteur éteint : rien de visible, mais les gains sont gardés pour plus tard', async () => {
+    const { deps, root, click, fill } = await setup([], async d => { await d.db.saveSettings({ showXp: false }); });
+    await fill('Squat', '8', '40');
+    await click('#add-set');
+    expect(root.querySelector('#xp')).toBeNull();
+    expect(root.querySelector('#xp-gain')).toBeNull();
+    expect(root.textContent).not.toMatch(/XP/);
+    expect((await deps.db.listXp('2026-12-01', '2026-12-01')).length).toBe(2);
+  });
+
+  it("plafond atteint : pas de « +0 XP », et rien de culpabilisant", async () => {
+    const { root, click, fill } = await setup([], async d => {
+      await d.db.addXp({ id: 'cap', dayKey: '2026-12-01', createdAt: '2026-12-01T10:00:00.000Z', kind: 'session', points: 60 });
+    });
+    await fill('Squat', '8', '40');
+    await click('#add-set');
+    expect(root.querySelector('#xp-gain')).toBeNull();
+    expect(root.querySelector('#xp')!.textContent).toContain('60 XP');
+    expect(root.textContent).not.toMatch(/plafond|limite|atteint|trop/i);
+  });
+
+  it("aucune dette ni comparaison : pas de « XP restants », de manque, d'objectif ou de record", async () => {
+    const { root, click, fill } = await setup();
+    await fill('Squat', '8', '40');
+    await click('#add-set');
+    expect(root.querySelector('#xp')!.textContent).not.toMatch(/restant|manqu|perdu|objectif|record|série|streak|avant|demain/i);
+  });
+});
 
 describe('MuscuComponent', () => {
   it("ajoute une série : elle apparaît sous son exercice, le champ répétitions se vide, l'exercice reste", async () => {

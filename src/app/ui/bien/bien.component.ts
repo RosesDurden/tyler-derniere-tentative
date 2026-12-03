@@ -2,6 +2,7 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { DEPS } from '../../core/deps';
 import { Win } from '../../core/types';
 import { parseWinText, saveWin } from '../../core/wins/wins';
+import { awardForWin } from '../../core/xp/xp';
 
 /** Un carnet de ce qui va bien. Pas de compteur, pas de série : on note quand on veut, ou jamais. */
 @Component({
@@ -39,6 +40,7 @@ export class BienComponent implements OnInit {
     this.busy = true;
     try {
       await saveWin(this.deps, t);
+      await awardForWin(this.deps); // en silence : aucun chiffre sur cet écran
       this.text.set(''); box.value = '';
       await this.refresh();
     } finally { this.busy = false; }
