@@ -1,5 +1,5 @@
 export type CategoryId = 'petit-dejeuner' | 'collation' | 'avant-sport' | 'dejeuner' | 'diner' | 'dessert';
-export interface Recipe { id: string; category: CategoryId; title: string; minutes: number; ingredients: string[]; steps: string[]; tip?: string }
+export interface Recipe { id: string; category: CategoryId; title: string; minutes: number; ingredients: string[]; steps: string[]; tip?: string; contains: string }
 
 export const CATEGORIES: readonly { id: CategoryId; label: string }[] = [
   { id: 'petit-dejeuner', label: 'Petit déj' },
@@ -11,7 +11,35 @@ export const CATEGORIES: readonly { id: CategoryId; label: string }[] = [
 ];
 
 const R = (id: string, category: CategoryId, title: string, minutes: number, ingredients: string[], steps: string[], tip?: string): Recipe =>
-  ({ id, category, title, minutes, ingredients, steps, tip });
+  ({ id, category, title, minutes, ingredients, steps, tip, contains: CONTAINS[id] ?? '' });
+
+/** Ce que chaque recette apporte, en mots (jamais de calories) : de quoi choisir selon l'envie et le moment. */
+const CONTAINS: Record<string, string> = {
+  'porridge': 'Glucides (flocons, banane), un peu de protéines (lait), fibres.',
+  'oeufs-avocat': 'Protéines (œufs), lipides de qualité (avocat), glucides et fibres (pain complet).',
+  'skyr-fruits': 'Protéines (skyr), glucides (fruits, granola), calcium.',
+  'pancakes': 'Glucides (banane, flocons), protéines (œufs), potassium.',
+  'pomme-cacahuete': 'Glucides et fibres (pomme), lipides et protéines (cacahuète).',
+  'houmous': 'Protéines végétales et fibres (pois chiches), glucides (pita), vitamines (légumes).',
+  'fromage-blanc': 'Protéines et calcium (fromage blanc), lipides de qualité (noix), glucides (miel).',
+  'fruits-secs': 'Lipides de qualité (fruits à coque), glucides (fruits secs), fer, plaisir (chocolat).',
+  'banane-tartine': 'Glucides faciles à digérer (banane, pain), un peu de protéines et de lipides.',
+  'yaourt-flocons': 'Glucides (flocons, miel), protéines et calcium (yaourt).',
+  'tartine-miel': 'Glucides rapides (miel) et plus lents (pain complet).',
+  'smoothie': 'Glucides (banane, flocons), protéines et calcium (lait), liquide.',
+  'bowl-quinoa': 'Protéines végétales (quinoa, pois chiches), glucides, fibres, lipides (huile, tahini), fer.',
+  'omelette': 'Protéines (œufs, fromage), lipides, vitamines et fibres (champignons, salade).',
+  'wrap-falafels': 'Glucides (galette), protéines végétales et fibres (falafels), calcium (yaourt), vitamines.',
+  'pates-pesto': 'Glucides (pâtes), protéines et calcium (mozzarella), lipides (pesto, huile), vitamines.',
+  'curry-lentilles': 'Protéines végétales et fer (lentilles), glucides (riz), lipides (coco), fibres.',
+  'gratin-pates': 'Glucides (pâtes), calcium et protéines (fromage, crème), fibres et vitamines (légumes).',
+  'shakshuka': 'Protéines (œufs), vitamines (tomates, poivron), glucides (pain), fibres.',
+  'tacos-haricots': 'Protéines végétales et fibres (haricots), glucides (galettes, maïs), lipides de qualité (avocat), calcium.',
+  'mousse-chocolat': 'Protéines (œufs), lipides (chocolat), fer, plaisir.',
+  'crumble': 'Glucides (pomme, farine, sucre), lipides (beurre), fibres, plaisir.',
+  'yaourt-miel-noix': 'Protéines et calcium (yaourt), lipides de qualité (noix), glucides (miel).',
+  'crepes': 'Glucides (farine, sucre), protéines et calcium (œufs, lait), plaisir.',
+};
 
 /** Idées végétariennes (ni viande, ni poisson). Des idées, jamais des règles : pas de calories, pas de morale. */
 export const RECIPES: readonly Recipe[] = [

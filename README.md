@@ -87,3 +87,8 @@ Chaque tenue est aussi dessinée à plat, dans l'appli (formes simples et couleu
 
 ## Recettes (`#/recettes`)
 24 idées **végétariennes** (ni viande ni poisson) pour petit déj, collation, avant le sport, déjeuner, dîner, dessert. Ingrédients et étapes courtes, hors ligne. Ton volontairement sans règle : aucune calorie, aucun « léger », aucune morale sur la nourriture (testé). Les desserts sont un repas comme un autre.
+
+## Une journée d'idées (`#/plan`) et « ce que ça apporte »
+- Journée de repas réguliers (petit déj, collation du matin, avant le sport si coché, déjeuner, collation de l'après-midi, dîner, dessert), tirée des recettes végétariennes ; « Une autre journée » change. Chaque recette dit en mots ce qu'elle apporte (protéines, glucides, lipides, fibres…), sans chiffre.
+- « Je sors ce soir » : le dîner et le dessert deviennent une note : mange comme d'habitude toute la journée, aucune « compensation ».
+- **Volontairement absent :** objectif calorique, macros chiffrés, ajustement du total selon les sorties ou l'alcool. Pour quelqu'un dont les soirées sont difficiles, un total à atteindre et surtout des ajustements « pour compenser » alimentent le cycle restriction puis crise. Un·e diététicien·ne ou un médecin est la bonne personne pour un objectif sur mesure.

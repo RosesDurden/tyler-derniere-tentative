@@ -13,6 +13,7 @@ import { ExercicesComponent } from './ui/exercices/exercices.component';
 import { ParoleComponent } from './ui/parole/parole.component';
 import { TenuesComponent } from './ui/tenues/tenues.component';
 import { RecettesComponent } from './ui/recettes/recettes.component';
+import { PlanComponent } from './ui/plan/plan.component';
 
 export const routes: Routes = [
   { path: '', component: HomeComponent },
@@ -24,6 +25,7 @@ export const routes: Routes = [
   { path: 'parole', component: ParoleComponent },
   { path: 'tenues', component: TenuesComponent },
   { path: 'recettes', component: RecettesComponent },
+  { path: 'plan', component: PlanComponent },
   { path: 'bien', component: BienComponent },
   { path: 'bilan', component: BilanComponent },
   { path: 'semaine', component: WeekComponent },
