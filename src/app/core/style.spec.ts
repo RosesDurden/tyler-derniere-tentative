@@ -13,8 +13,11 @@ describe('style', () => {
   it('rien sur le corps : ni morphologie, ni taille, ni ce qui « flatte » ou « cache »', () => {
     for (const o of OCCASIONS) for (const a of AMBIANCES) {
       const t = outfitFor(o.id, a.id);
-      expect([t.title, t.note, ...t.pieces.map(p => p.name)].join(' ')).not.toMatch(BANNED);
+      expect([t.title, t.note, ...t.pieces.map(p => p.name), ...t.pieces.map(p => p.model)].join(' ')).not.toMatch(BANNED);
     }
+  });
+  it('chaque pièce a un modèle précis (marque + modèle)', () => {
+    for (const o of OCCASIONS) for (const a of AMBIANCES) for (const p of outfitFor(o.id, a.id).pieces) expect(p.model.split(' ').length).toBeGreaterThanOrEqual(2);
   });
   it('liens : recherche de la pièce sur deux sites, https, nom encodé', () => {
     const l = shopLinks('chemise oxford bleue');

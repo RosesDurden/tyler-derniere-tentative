@@ -22,17 +22,17 @@ import { AMBIANCES, OCCASIONS, outfitFor, shopLinks } from '../../core/style';
         <h2 id="outfit-title">{{ outfit().title }}</h2>
         <p class="note">{{ outfit().note }}</p>
         <ul>
-          @for (p of outfit().pieces; track p.name) {
+          @for (p of outfit().pieces; track p.model) {
             <li>
-              <strong>{{ p.name }}</strong><br />
-              @for (l of links(p.name); track l.url) {
+              <strong>{{ p.model }}</strong> <small>({{ p.name }})</small><br />
+              @for (l of links(p.model); track l.url) {
                 <a class="shop-link" [href]="l.url" target="_blank" rel="noopener noreferrer">{{ l.label }}</a>{{ ' ' }}
               }
             </li>
           }
         </ul>
       </section>
-      <p class="note">Les liens ouvrent une recherche sur un autre site ; rien n'est acheté ni envoyé d'ici. Prends le temps, ou pas du tout : porter ce qui te plaît déjà est très bien.</p>
+      <p class="note">Ce sont des modèles connus, mais je ne vérifie ni leur disponibilité ni leur prix. Les liens ouvrent une recherche sur un autre site ; rien n'est acheté ni envoyé d'ici. Prends le temps, ou pas du tout : porter ce qui te plaît déjà est très bien.</p>
     </main>
   `,
 })
