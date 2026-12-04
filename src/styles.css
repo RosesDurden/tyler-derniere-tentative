@@ -213,3 +213,18 @@ progress::-moz-progress-bar { background: linear-gradient(90deg, var(--calm), va
 .cdk-drop-list-dragging, .day-list.cdk-drop-list-receiving { outline: 2px dashed var(--accent); }
 .empty-day { margin: .25rem 0; }
 .forgot { display: flex; gap: .5rem; flex-wrap: wrap; margin: .4rem 0; }
+
+/* Accueil : aujourd'hui */
+.today-card { margin: 1rem 0; padding: .9rem 1rem; border-radius: 16px; background: rgba(255,255,255,.04); }
+.today-card h2 { margin: 0 0 .4rem; font-size: 1.05rem; }
+.today-card p { margin: .25rem 0; }
+.today-list { margin: .25rem 0 0; padding-left: 1.1rem; opacity: .85; }
+.quick { margin: .75rem 0; display: grid; gap: .5rem; }
+.quick .row { display: flex; gap: .5rem; }
+.quick .row button { flex: 1; }
+.all-screens { margin: 1rem 0; }
+.all-screens summary { cursor: pointer; padding: .6rem 0; opacity: .85; }
+.group { margin: 1rem 0; padding: .25rem 0; }
+.group h3 { font-size: 1rem; margin: 1rem 0 .25rem; }
+.big-button.secondary { min-height: 0; padding: .85rem 1rem; font-size: 1.05rem; border-radius: 16px; box-shadow: none; }
+.quick, .sync-home { margin: .6rem 0; padding: 0; background: none; border: 0; box-shadow: none; }

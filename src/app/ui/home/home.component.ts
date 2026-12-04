@@ -1,4 +1,8 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
+import { Router } from '@angular/router';
+import { dayKey } from '../../core/dates';
+import { handOffPhoto } from '../../core/meals/handoff';
+import { observationState, OBSERVATION_DAYS } from '../../core/observation/period';
 import { DEPS } from '../../core/deps';
 import { SyncError, SyncErrorKind, syncNow } from '../../core/sync/gist';
 
@@ -28,6 +32,26 @@ const SYNC_TEXT: Record<SyncErrorKind, string> = {
         <p class="hero-sub">Je suis là. Tu n'as rien à faire de particulier.</p>
       </section>
 
+      <section id="today" class="today-card" aria-label="Aujourd'hui">
+        <h2>Aujourd'hui</h2>
+        @if (obsDay()) { <p id="today-obs"><a href="#/observation">Observation : jour {{ obsDay() }} sur {{ days }}</a></p> }
+        @if (todayMeals().length) {
+          <p id="today-meals">{{ todayMeals().length }} repas noté{{ todayMeals().length > 1 ? 's' : '' }}</p>
+          <ul class="today-list">@for (t of todayMeals().slice(-4); track $index) { <li>{{ t }}</li> }</ul>
+        } @else { <p id="today-meals">Rien noté pour l'instant.</p> }
+        @if (todaySets()) { <p id="today-sets">Séance : {{ todaySets() }} série{{ todaySets() > 1 ? 's' : '' }} notée{{ todaySets() > 1 ? 's' : '' }}</p> }
+      </section>
+
+      <section class="quick" aria-label="Noter un repas">
+        <a id="quick-meal" class="big-button secondary" href="#/repas">Noter un repas</a>
+        <div class="row">
+          <button id="quick-photo" type="button" (click)="cam.click()">Prendre une photo</button>
+          <button id="quick-library" type="button" (click)="lib.click()">Choisir une photo</button>
+        </div>
+        <input #cam id="home-photo" type="file" accept="image/*" capture="environment" hidden (change)="photo($any($event.target))" />
+        <input #lib id="home-library" type="file" accept="image/*" hidden (change)="photo($any($event.target))" />
+      </section>
+
       <section class="sync-home">
         <button id="sync-now" type="button" class="big-button secondary" [disabled]="busy()" (click)="go()">Synchroniser les données</button>
         @if (askPass()) {
@@ -41,6 +65,7 @@ const SYNC_TEXT: Record<SyncErrorKind, string> = {
         @if (message()) { <p id="sync-home-msg" role="status" class="note">{{ message() }} @if (needsSetup()) { <a id="sync-setup" href="#/reglages">Ouvrir Réglages</a> }</p> }
       </section>
 
+      <details class="all-screens"><summary>Tous les écrans</summary>
       <nav class="footer-links" aria-label="Menu">
         <a href="#/repas">
           <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><path d="M6 1v3M10 1v3M14 1v3"/></svg>
@@ -83,6 +108,7 @@ const SYNC_TEXT: Record<SyncErrorKind, string> = {
           <span>Réglages</span>
         </a>
       </nav>
+      </details>
 
       <a id="need-help-now" class="quiet" href="tel:3114">
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg>
@@ -91,8 +117,31 @@ const SYNC_TEXT: Record<SyncErrorKind, string> = {
     </main>
   `,
 })
-export class HomeComponent {
+export class HomeComponent implements OnInit {
   private deps = inject(DEPS);
+  private router = inject(Router);
+  days = OBSERVATION_DAYS;
+  obsDay = signal(0);
+  todayMeals = signal<string[]>([]);
+  todaySets = signal(0);
+
+  async ngOnInit() {
+    const today = dayKey(this.deps.now());
+    const o = observationState(await this.deps.db.getSettings(), this.deps.now());
+    this.obsDay.set(o.state === 'active' ? o.day : 0);
+    const ms = await this.deps.db.listMeals(today, today);
+    this.todayMeals.set(ms.sort((a, b) => (a.eatenAt ?? a.createdAt).localeCompare(b.eatenAt ?? b.createdAt)).map(m => m.text));
+    this.todaySets.set((await this.deps.db.listSets(today, today)).length);
+  }
+
+  /** La photo part vers l'écran Repas, qui l'analyse ; rien n'est enregistré ici. */
+  async photo(input: HTMLInputElement) {
+    const f = input.files?.[0]; input.value = '';
+    if (!f) return;
+    handOffPhoto(f);
+    await this.router.navigateByUrl('/repas');
+  }
+
   busy = signal(false);
   message = signal('');
   askPass = signal(false);

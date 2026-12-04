@@ -462,4 +462,17 @@ describe('MealsComponent', () => {
       expect((await deps.db.listMeals('2026-11-27', '2026-11-27'))[0]).toMatchObject({ id: 'b', late: true });
     });
   });
+
+  describe("photo prise depuis l'accueil", () => {
+    it("l'écran Repas analyse la photo remise et propose la liste", async () => {
+      const { handOffPhoto } = await import('../../core/meals/handoff');
+      const deps = await makeTestDeps(async () => '{"aliments":["riz","poulet"]}');
+      TestBed.configureTestingModule({ imports: [MealsComponent], providers: [{ provide: DEPS, useValue: deps }] });
+      const fixture = TestBed.createComponent(MealsComponent);
+      (fixture.componentInstance as any).readPhoto = async () => 'AAAA';
+      handOffPhoto(new File(['x'], 'p.jpg', { type: 'image/jpeg' }));
+      await fixture.whenStable(); await new Promise(r => setTimeout(r, 80)); await fixture.whenStable();
+      expect((fixture.nativeElement as HTMLElement).querySelectorAll('.food-check').length).toBe(2);
+    });
+  });
 });

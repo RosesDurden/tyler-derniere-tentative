@@ -5,6 +5,7 @@ import { estimateMeal, saveMeal, parseManualKcal, MealEstimate } from '../../cor
 import { awardForMeal } from '../../core/xp/xp';
 import { FoodItem, clampQty, fileToJpegBase64, foodsToText, identifyFoods } from '../../core/meals/photo';
 import { isBarcode, kcalForGrams, lookupBarcode, Product } from '../../core/meals/barcode';
+import { takePhoto } from '../../core/meals/handoff';
 import { startScan } from '../../core/meals/scanner';
 import { addDaysKey, dayKey } from '../../core/dates';
 import { Meal, MOODS, Mood } from '../../core/types';
@@ -249,6 +250,8 @@ export class MealsComponent implements OnInit, OnDestroy {
   async ngOnInit() {
     this.observing.set(observationState(await this.deps.db.getSettings(), this.deps.now()).state === 'active');
     await this.refresh();
+    const handed = takePhoto(); // photo prise depuis l'accueil
+    if (handed) await this.analyse(handed);
   }
 
   /** « HH:MM » → date. Après minuit mais avant 4 h, une heure du soir veut dire la veille. */
@@ -283,7 +286,9 @@ export class MealsComponent implements OnInit, OnDestroy {
   readPhoto: (f: Blob) => Promise<string> = fileToJpegBase64;
   async onPhoto(input: HTMLInputElement) {
     const file = input.files?.[0]; input.value = '';
-    if (!file) return;
+    if (file) await this.analyse(file);
+  }
+  private async analyse(file: Blob) {
     this.stage.set('photo-wait');
     let r;
     try { r = await identifyFoods(this.deps, await this.readPhoto(file)); } catch { r = { ok: false as const, reason: 'invalid' as const }; }

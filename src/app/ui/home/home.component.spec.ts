@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { HomeComponent } from './home.component';
 import { DEPS } from '../../core/deps';
 import { makeTestDeps } from '../../testing/helpers';
@@ -105,6 +105,52 @@ describe('HomeComponent', () => {
       expect(root.querySelector('#sync-home-msg')!.textContent).toContain('ne convient pas');
       expect((await deps.db.getSettings()).syncPass).toBeNull();
       expect(root.querySelector('#sync-home-pass')).not.toBeNull();
+    });
+  });
+
+  describe("aujourd'hui", () => {
+    async function mount(prep?: (d: any) => Promise<void>) {
+      const deps = await makeTestDeps();
+      if (prep) await prep(deps);
+      TestBed.configureTestingModule({ imports: [HomeComponent], providers: [provideRouter([]), { provide: DEPS, useValue: deps }] });
+      const fixture = TestBed.createComponent(HomeComponent);
+      await fixture.whenStable(); await new Promise(r => setTimeout(r, 40)); await fixture.whenStable();
+      return { deps, fixture, root: fixture.nativeElement as HTMLElement };
+    }
+    it("sans rien : message neutre, pas de séance, pas d'observation ; « Ça ne va pas ce soir » reste le premier lien", async () => {
+      const { root } = await mount();
+      expect(root.querySelector('#today-meals')!.textContent).toContain('Rien noté');
+      expect(root.querySelector('#today-sets')).toBeNull();
+      expect(root.querySelector('#today-obs')).toBeNull();
+      expect(root.querySelector('a, button')!.id).toBe('help-tonight');
+      expect(root.querySelector('#today')!.textContent).not.toMatch(/kcal|objectif|manque|trop/i);
+    });
+    it("montre les repas et séries du jour et le jour d'observation, sans aucun chiffre calorique", async () => {
+      const { root } = await mount(async d => {
+        await d.db.addMeal({ id: 'a', dayKey: '2026-12-01', createdAt: '2026-12-01T12:00:00.000Z', text: 'riz', kcalMin: 400, kcalMax: 500 });
+        await d.db.addMeal({ id: 'b', dayKey: '2026-12-01', createdAt: '2026-12-01T13:00:00.000Z', text: 'pomme', kcalMin: null, kcalMax: null });
+        await d.db.addSet({ id: 's', dayKey: '2026-12-01', createdAt: '2026-12-01T10:00:00.000Z', exercise: 'Squat', reps: 5, weightKg: null });
+        await d.db.saveSettings({ observationStart: '2026-12-01' });
+      });
+      expect(root.querySelector('#today-meals')!.textContent).toContain('2 repas notés');
+      expect(root.querySelector('#today')!.textContent).toContain('riz');
+      expect(root.querySelector('#today-sets')!.textContent).toContain('1 série');
+      expect(root.querySelector('#today-obs')!.textContent).toContain('jour 1 sur 14');
+      expect(root.querySelector('#today')!.textContent).not.toMatch(/kcal/);
+    });
+    it("un bouton photo remet l'image à l'écran Repas (en mémoire) et y mène", async () => {
+      const { root } = await mount();
+      const nav = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+      expect(root.querySelector('#quick-meal')!.getAttribute('href')).toBe('#/repas');
+      const input = root.querySelector<HTMLInputElement>('#home-library')!;
+      const file = new File(['x'], 'p.jpg', { type: 'image/jpeg' });
+      Object.defineProperty(input, 'files', { value: [file], configurable: true });
+      input.dispatchEvent(new Event('change'));
+      await new Promise(r => setTimeout(r, 40));
+      const { takePhoto } = await import('../../core/meals/handoff');
+      expect(nav).toHaveBeenCalledWith('/repas');
+      expect(takePhoto()).toBe(file);
+      expect(takePhoto()).toBeNull();
     });
   });
 });

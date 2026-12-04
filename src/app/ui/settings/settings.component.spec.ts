@@ -230,3 +230,12 @@ describe('SettingsComponent synchronisation', () => {
     expect(JSON.stringify(await deps.db.exportAll())).not.toContain('ghp_secret');
   });
 });
+
+describe('SettingsComponent regroupement', () => {
+  it("clés, sauvegarde et synchronisation sont réunies sous une seule rubrique", async () => {
+    const { root } = await setup();
+    const g = root.querySelector('#keys-and-backups')!;
+    for (const sel of ['#api-key', '#image-key', '#export', '#import', '#sync-token', '#sync-push']) expect(g.querySelector(sel)).not.toBeNull();
+    expect(g.querySelector('h2')!.textContent).toContain('Clés, sauvegardes, synchronisation');
+  });
+});

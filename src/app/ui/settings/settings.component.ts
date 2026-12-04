@@ -41,8 +41,9 @@ const VOICE_OPTIONS: { id: VoiceId; label: string }[] = [
       <a href="#/">← Retour</a>
       <h1>Réglages</h1>
 
+      <div class="group" id="keys-and-backups"><h2>Clés, sauvegardes, synchronisation</h2>
       <section>
-        <h2>Clé d'accès</h2>
+        <h3>Clé d'accès</h3>
         <input #keyBox id="api-key" aria-label="Clé d'accès" type="password" autocomplete="off" placeholder="Colle ta clé ici"
                [value]="keyInput()" (input)="keyInput.set($any($event.target).value)" />
         <button id="save-key" type="button" (click)="saveKey(keyBox)">Enregistrer</button>
@@ -52,13 +53,47 @@ const VOICE_OPTIONS: { id: VoiceId; label: string }[] = [
       </section>
 
       <section>
-        <h2>Clé pour les images (facultatif)</h2>
+        <h3>Clé pour les images (facultatif)</h3>
         <input #imgBox id="image-key" aria-label="Clé pour les images" type="password" autocomplete="off" placeholder="Colle ta clé ici"
                [value]="imageKeyInput()" (input)="imageKeyInput.set($any($event.target).value)" />
         <button id="save-image-key" type="button" (click)="saveImageKey(imgBox)">Enregistrer</button>
         @if (maskedImageKey()) { <p id="image-key-saved">Clé enregistrée (…{{ maskedImageKey() }})</p> }
         <p class="note">Sert seulement à imaginer des tenues (écran Tenues), chez OpenAI. Chaque image coûte quelques centimes sur ton compte. Seule la liste des vêtements est envoyée : jamais ta photo ni tes données. Cette clé n'est pas incluse dans l'export.</p>
       </section>
+
+      <section>
+        <h3>Sauvegarde (fichier)</h3>
+        <p id="storage-status">{{ storageProtected() === null ? '' : storageProtected() ? 'Stockage protégé' : 'Stockage non protégé : pense à exporter' }}</p>
+        <button id="export" type="button" (click)="exportData()">Exporter une sauvegarde</button>
+        <label>Importer une sauvegarde
+          <input id="import" type="file" accept="application/json" (change)="importData($any($event.target))" />
+        </label>
+        @if (backupMessage()) { <p>{{ backupMessage() }}</p> }
+      </section>
+
+      <section id="sync">
+        <h3>Synchroniser mes appareils (facultatif)</h3>
+        <p class="note">Envoie tes données <strong>et tes clés API</strong> dans un Gist GitHub privé, chiffré avec un mot de passe que tu choisis : GitHub ne voit que du texte illisible. Sans ce mot de passe, personne ne peut le lire, toi non plus : note-le. Il n'est jamais enregistré ici. Crée un jeton « classic » avec le seul droit <em>gist</em> sur github.com/settings/tokens.</p>
+        <input #tokBox id="sync-token" aria-label="Jeton GitHub" type="password" autocomplete="off" placeholder="Jeton GitHub (droit gist)"
+               [value]="syncTokenInput()" (input)="syncTokenInput.set($any($event.target).value)" />
+        <button id="sync-save-token" type="button" (click)="saveSyncToken(tokBox)">Enregistrer le jeton</button>
+        @if (syncTokenSaved()) { <p id="sync-token-saved">Jeton enregistré.</p> }
+        <input id="sync-pass" aria-label="Mot de passe de synchronisation" type="password" autocomplete="off" placeholder="Mot de passe de synchronisation"
+               [value]="syncPass()" (input)="syncPass.set($any($event.target).value)" />
+        <div class="row">
+          <button id="sync-push" type="button" [disabled]="syncBusy()" (click)="syncPush()">Envoyer depuis cet appareil</button>
+          <button id="sync-pull" type="button" class="quiet" [disabled]="syncBusy()" (click)="syncPullAsk.set(true)">Récupérer sur cet appareil</button>
+        </div>
+        @if (syncPullAsk()) {
+          <div id="sync-pull-box" role="alert" class="note">
+            <p>Récupérer remplace les données de cet appareil (et ses clés API) par celles du Gist.</p>
+            <button id="sync-pull-confirm" type="button" (click)="syncPull()">Oui, remplacer</button>
+            <button type="button" class="quiet" (click)="syncPullAsk.set(false)">Non, garder</button>
+          </div>
+        }
+        @if (syncMessage()) { <p id="sync-msg" role="status">{{ syncMessage() }}</p> }
+      </section>
+      </div>
 
       <section>
         <h2>Voix du coach</h2>
@@ -87,38 +122,6 @@ const VOICE_OPTIONS: { id: VoiceId; label: string }[] = [
         <button id="clear-memory" type="button" (click)="clearMemory()">Effacer</button>
       </section>
 
-      <section>
-        <h2>Tes données</h2>
-        <p id="storage-status">{{ storageProtected() === null ? '' : storageProtected() ? 'Stockage protégé' : 'Stockage non protégé : pense à exporter' }}</p>
-        <button id="export" type="button" (click)="exportData()">Exporter une sauvegarde</button>
-        <label>Importer une sauvegarde
-          <input id="import" type="file" accept="application/json" (change)="importData($any($event.target))" />
-        </label>
-        @if (backupMessage()) { <p>{{ backupMessage() }}</p> }
-      </section>
-
-      <section id="sync">
-        <h2>Synchroniser mes appareils (facultatif)</h2>
-        <p class="note">Envoie tes données <strong>et tes clés API</strong> dans un Gist GitHub privé, chiffré avec un mot de passe que tu choisis : GitHub ne voit que du texte illisible. Sans ce mot de passe, personne ne peut le lire, toi non plus : note-le. Il n'est jamais enregistré ici. Crée un jeton « classic » avec le seul droit <em>gist</em> sur github.com/settings/tokens.</p>
-        <input #tokBox id="sync-token" aria-label="Jeton GitHub" type="password" autocomplete="off" placeholder="Jeton GitHub (droit gist)"
-               [value]="syncTokenInput()" (input)="syncTokenInput.set($any($event.target).value)" />
-        <button id="sync-save-token" type="button" (click)="saveSyncToken(tokBox)">Enregistrer le jeton</button>
-        @if (syncTokenSaved()) { <p id="sync-token-saved">Jeton enregistré.</p> }
-        <input id="sync-pass" aria-label="Mot de passe de synchronisation" type="password" autocomplete="off" placeholder="Mot de passe de synchronisation"
-               [value]="syncPass()" (input)="syncPass.set($any($event.target).value)" />
-        <div class="row">
-          <button id="sync-push" type="button" [disabled]="syncBusy()" (click)="syncPush()">Envoyer depuis cet appareil</button>
-          <button id="sync-pull" type="button" class="quiet" [disabled]="syncBusy()" (click)="syncPullAsk.set(true)">Récupérer sur cet appareil</button>
-        </div>
-        @if (syncPullAsk()) {
-          <div id="sync-pull-box" role="alert" class="note">
-            <p>Récupérer remplace les données de cet appareil (et ses clés API) par celles du Gist.</p>
-            <button id="sync-pull-confirm" type="button" (click)="syncPull()">Oui, remplacer</button>
-            <button type="button" class="quiet" (click)="syncPullAsk.set(false)">Non, garder</button>
-          </div>
-        }
-        @if (syncMessage()) { <p id="sync-msg" role="status">{{ syncMessage() }}</p> }
-      </section>
     </main>
   `,
 })
