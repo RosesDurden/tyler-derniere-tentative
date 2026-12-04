@@ -16,6 +16,7 @@ import { RecettesComponent } from './ui/recettes/recettes.component';
 import { PlanComponent } from './ui/plan/plan.component';
 import { ObservationComponent } from './ui/observation/observation.component';
 import { FrigoComponent } from './ui/frigo/frigo.component';
+import { SemaineComponent } from './ui/semaine/semaine.component';
 
 export const routes: Routes = [
   { path: '', component: HomeComponent },
@@ -28,6 +29,7 @@ export const routes: Routes = [
   { path: 'tenues', component: TenuesComponent },
   { path: 'recettes', component: RecettesComponent },
   { path: 'frigo', component: FrigoComponent },
+  { path: 'semaine-a-venir', component: SemaineComponent },
   { path: 'plan', component: PlanComponent },
   { path: 'observation', component: ObservationComponent },
   { path: 'bien', component: BienComponent },

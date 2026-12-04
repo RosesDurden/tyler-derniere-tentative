@@ -10,13 +10,29 @@ export const MEALS_PER_DAY = 3;
 export const DAILY_CAP = 60;
 
 /** Ce qui rapporte de l'XP, en clair (affiché sur l'accueil). Des gestes, jamais des résultats. */
-export const XP_RULES: readonly { label: string; points: number; note?: string }[] = [
-  { label: 'Noter quelque chose qui va bien (Ce qui va bien)', points: POINTS.win },
-  { label: 'Choisir un repas dans la liste (Recettes, Une journée)', points: POINTS.meal, note: 'compte comme un repas noté' },
-  { label: 'Noter un repas', points: POINTS.meal, note: `les ${MEALS_PER_DAY} premiers du jour, avec ou sans chiffres` },
-  { label: 'Noter une série de muscu', points: POINTS.set },
-  { label: 'Première série du jour (une séance)', points: POINTS.session },
+export type QuestKey = 'win' | 'pick' | 'note' | 'set' | 'session';
+export const XP_RULES: readonly { key: QuestKey; label: string; points: number; note?: string }[] = [
+  { key: 'win', label: 'Noter quelque chose qui va bien (Ce qui va bien)', points: POINTS.win },
+  { key: 'pick', label: 'Choisir un repas dans la liste (Recettes, Une journée)', points: POINTS.meal, note: 'compte comme un repas noté' },
+  { key: 'note', label: 'Noter un repas', points: POINTS.meal, note: `les ${MEALS_PER_DAY} premiers du jour, avec ou sans chiffres` },
+  { key: 'set', label: 'Noter une série de muscu', points: POINTS.set },
+  { key: 'session', label: 'Première série du jour (une séance)', points: POINTS.session },
 ];
+
+/** Quêtes du jour : ce qui est déjà accompli aujourd'hui (affiché barré). Les repas comptent jusqu'à MEALS_PER_DAY ; tout est accompli une fois le plafond du jour atteint. */
+export function questsDone(todayEvents: XpEvent[]): Record<QuestKey, { done: boolean; progress?: string }> {
+  const capped = totalXp(todayEvents) >= DAILY_CAP;
+  const meals = todayEvents.filter(e => e.kind === 'meal').length;
+  const mealsDone = meals >= MEALS_PER_DAY || capped;
+  const mealProgress = `${Math.min(meals, MEALS_PER_DAY)}/${MEALS_PER_DAY}`;
+  return {
+    win: { done: capped || todayEvents.some(e => e.kind === 'win') },
+    pick: { done: mealsDone, progress: mealProgress },
+    note: { done: mealsDone, progress: mealProgress },
+    set: { done: capped },
+    session: { done: capped || todayEvents.some(e => e.kind === 'session') },
+  };
+}
 
 export const LEVELS: readonly { from: number; name: string }[] = [
   { from: 0, name: 'Premier pas' },

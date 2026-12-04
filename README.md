@@ -131,3 +131,8 @@ L'écran Repas montre les 7 derniers jours (aujourd'hui d'abord, puis « Hier »
 ## Frigo, cellier, placard → recettes
 
 Écran `#/frigo` : on photographie le frigo, le cellier ou le placard (plusieurs photos possibles). Claude repère les aliments, on décoche ce qui est faux, on ajoute à la main, puis il propose 3 recettes végétariennes pour 4 portions, avec grammages, matériel, étapes guidées et « à acheter ». Les photos ne sont jamais conservées ; la liste d'aliments reste sur l'appareil (localStorage). Les recettes proposées passent un filtre (ni viande, ni calories, ni régime).
+
+## Semaine à venir
+
+Écran `#/semaine-a-venir` : on coche, jour par jour, télétravail et salle ; le déroulé des repas (horaires indicatifs) s'adapte. Chaque repas reçoit une idée végétarienne, sans œuf ni poisson, les repas principaux étant de vrais repas (protéines + féculents) ; « Changer » propose un autre plat, la coche « j'ai mangé ce plat » note une portion (XP le jour même, après coup pour un jour passé). Aucun chiffre de calories ni de poids dans l'appli. Les réglages de la semaine restent sur l'appareil (localStorage).
+Sur l'accueil, les quêtes d'XP déjà accomplies aujourd'hui sont barrées.

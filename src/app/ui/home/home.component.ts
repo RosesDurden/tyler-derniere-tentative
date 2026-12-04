@@ -2,7 +2,7 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { dayKey } from '../../core/dates';
 import { handOffPhoto } from '../../core/meals/handoff';
-import { DAILY_CAP, XP_RULES, levelFor, totalXp } from '../../core/xp/xp';
+import { DAILY_CAP, XP_RULES, levelFor, questsDone, totalXp } from '../../core/xp/xp';
 import { MOODS, Mood } from '../../core/types';
 import { observationState, OBSERVATION_DAYS } from '../../core/observation/period';
 import { DEPS } from '../../core/deps';
@@ -55,9 +55,9 @@ const SYNC_TEXT: Record<SyncErrorKind, string> = {
           <p id="xp-line">Niveau {{ level().level }} · {{ level().name }} · {{ xp() }} XP</p>
           <progress [value]="level().progress" max="1" aria-label="Progression du niveau"></progress>
           <details>
-            <summary>Ce qui fait gagner de l'XP</summary>
+            <summary>Quêtes du jour : ce qui fait gagner de l'XP</summary>
             <ul id="xp-rules" class="today-list">
-              @for (r of rules; track r.label) { <li>{{ r.label }} : +{{ r.points }}@if (r.note) { <small> ({{ r.note }})</small> }</li> }
+              @for (r of rules; track r.key) { <li class="quest" [class.done]="quests()[r.key].done" [attr.data-quest]="r.key"><span [style.text-decoration]="quests()[r.key].done ? 'line-through' : 'none'">{{ r.label }} : +{{ r.points }}@if (r.note) { <small> ({{ r.note }})</small> }</span>@if (quests()[r.key].done) { <small> ✓ fait aujourd'hui</small> } @else if (quests()[r.key].progress) { <small> ({{ quests()[r.key].progress }})</small> }</li> }
             </ul>
             <p class="note">Au plus {{ cap }} XP par jour. L'XP récompense des gestes, jamais des résultats, et ne baisse jamais.</p>
           </details>
@@ -109,6 +109,10 @@ const SYNC_TEXT: Record<SyncErrorKind, string> = {
           <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a4 4 0 0 0-4 4v1H6a3 3 0 0 0 0 6h1v6h10v-6h1a3 3 0 0 0 0-6h-2V7a4 4 0 0 0-4-4z"/></svg>
           <span>Recettes</span>
         </a>
+        <a href="#/semaine-a-venir">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
+          <span>Semaine à venir</span>
+        </a>
         <a href="#/frigo">
           <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M5 10h14M9 6v2M9 13v3"/></svg>
           <span>Frigo → recettes</span>
@@ -155,6 +159,7 @@ export class HomeComponent implements OnInit {
   cap = DAILY_CAP;
   showXp = signal(true);
   xp = signal(0);
+  quests = signal(questsDone([]));
   level = signal(levelFor(0));
   lastMood = signal<Mood | null>(null);
   checkMsg = signal('');
@@ -165,6 +170,8 @@ export class HomeComponent implements OnInit {
     this.showXp.set(settings.showXp);
     this.xp.set(totalXp(await this.deps.db.listXp('0000-01-01', '9999-12-31')));
     this.level.set(levelFor(this.xp()));
+    const dk = dayKey(this.deps.now());
+    this.quests.set(questsDone(await this.deps.db.listXp(dk, dk)));
     const o = observationState(settings, this.deps.now());
     this.obsDay.set(o.state === 'active' ? o.day : 0);
     const ms = await this.deps.db.listMeals(today, today);
