@@ -127,3 +127,18 @@ export async function syncNow(deps: Deps, pass: string, f: F = (...a) => fetch(.
   const { savedAt } = await pushSync(deps, pass, f);
   return { savedAt, added };
 }
+
+export const AUTO_SYNC_EVERY_MS = 6 * 3600 * 1000;
+
+/** À l'ouverture : si c'est activé, que jeton et mot de passe sont là, et que la dernière synchro automatique date de plus de 6 h. Silencieux en cas d'échec. */
+export async function autoSyncIfDue(deps: Deps, f: F = (...a) => fetch(...a)): Promise<'done' | 'skipped' | 'failed'> {
+  const s = await deps.db.getSettings();
+  if (!s.syncAuto || !s.syncToken || !s.syncPass) return 'skipped';
+  const last = s.syncLastAuto ? Date.parse(s.syncLastAuto) : 0;
+  if (deps.now().getTime() - last < AUTO_SYNC_EVERY_MS) return 'skipped';
+  try {
+    await syncNow(deps, s.syncPass, f);
+    await deps.db.saveSettings({ syncLastAuto: deps.now().toISOString() });
+    return 'done';
+  } catch { return 'failed'; }
+}

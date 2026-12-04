@@ -37,6 +37,7 @@ export function mergeBackups(local: Backup, remote: Backup, now: Date): Backup {
     sets: byId(local.sets ?? [], remote.sets ?? [], gone),
     wins: byId(local.wins ?? [], remote.wins ?? [], gone),
     xp: byId(local.xp ?? [], remote.xp ?? [], gone),
+    checkins: byId(local.checkins ?? [], remote.checkins ?? [], gone),
     favorites: [...new Set([...(local.favorites ?? []), ...(remote.favorites ?? [])])].slice(0, 500),
     observationStart: local.observationStart ?? remote.observationStart ?? null,
     observationEnd: local.observationStart ? (local.observationEnd ?? null) : (remote.observationEnd ?? null),

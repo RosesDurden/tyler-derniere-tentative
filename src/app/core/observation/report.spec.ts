@@ -139,4 +139,12 @@ describe('reportToMarkdown', () => {
     expect(r.days[0].meals.map(m => m.time)).toEqual(['08:00', '13:00', '']);
     expect(reportToMarkdown(r)).toContain('heure non notée');
   });
+
+  it("les points d'humeur sont décrits (heure, humeur), sans commentaire", async () => {
+    const deps = await makeTestDeps();
+    await deps.db.addCheckin({ id: 'c', dayKey: '2026-12-01', createdAt: new Date(2026, 11, 1, 9, 15).toISOString(), mood: 'Fatigue' });
+    const r = await buildReport(deps.db, { start: '2026-12-01', end: '2026-12-01' }, new Date(2026, 11, 1, 23, 0));
+    expect(r.checkins).toEqual([{ dayKey: '2026-12-01', items: [{ time: '09:15', mood: 'Fatigue' }] }]);
+    expect(reportToMarkdown(r)).toContain('09:15 Fatigue');
+  });
 });

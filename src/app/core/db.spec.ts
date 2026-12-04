@@ -298,4 +298,22 @@ describe('observation : champs de repas et période', () => {
     expect(b.deleted).toEqual(['x']);
     await expect(db.importAll({ ...b, deleted: [1 as any] })).rejects.toThrow();
   });
+
+  it("points d'humeur : ajout, liste par jour, sauvegarde aller-retour, validation, suppression mémorisée", async () => {
+    const db = await openAppDb('chk-' + Math.random());
+    await db.addCheckin({ id: 'c1', dayKey: '2026-12-01', createdAt: '2026-12-01T10:00:00.000Z', mood: 'Joie' });
+    await db.addCheckin({ id: 'c2', dayKey: '2026-12-02', createdAt: '2026-12-02T10:00:00.000Z', mood: 'Ennui' });
+    expect((await db.listCheckins('2026-12-01', '2026-12-01')).map(c => c.id)).toEqual(['c1']);
+    const b = await db.exportAll();
+    expect(b.checkins!.length).toBe(2);
+    const other = await openAppDb('chk2-' + Math.random());
+    await other.importAll(b);
+    expect((await other.listCheckins('2026-12-01', '2026-12-02')).length).toBe(2);
+    await expect(other.importAll({ ...b, checkins: [{ id: 'x', dayKey: '2026-12-01', createdAt: '2026-12-01T10:00:00.000Z', mood: 'Furieux' as any }] })).rejects.toThrow();
+    await other.deleteCheckin('c1');
+    expect((await other.exportAll()).deleted).toContain('c1');
+    const { checkins: _omit, ...old } = b;
+    await other.importAll(old as any); // ancienne sauvegarde : les points d'humeur existants restent
+    expect((await other.listCheckins('2026-12-02', '2026-12-02')).length).toBe(1);
+  });
 });

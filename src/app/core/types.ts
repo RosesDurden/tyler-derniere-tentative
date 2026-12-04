@@ -1,7 +1,7 @@
 export type ID = string;
 export const VOICE_IDS = ['doux', 'batman', 'tyler', 'bateman'] as const;
 export type VoiceId = typeof VOICE_IDS[number];
-export interface Settings { apiKey: string | null; reminderTime: string | null /* "HH:MM" */; voice: VoiceId; showXp: boolean; imageKey: string | null; favorites: string[]; observationStart: string | null; observationEnd: string | null; syncToken?: string | null; syncGistId?: string | null; syncLastPush?: string | null; syncPass?: string | null; syncDeleted?: string[] }
+export interface Settings { apiKey: string | null; reminderTime: string | null /* "HH:MM" */; voice: VoiceId; showXp: boolean; imageKey: string | null; favorites: string[]; observationStart: string | null; observationEnd: string | null; syncToken?: string | null; syncGistId?: string | null; syncLastPush?: string | null; syncPass?: string | null; syncAuto?: boolean; syncLastAuto?: string | null; syncDeleted?: string[] }
 export interface ChatMessage { id: ID; sessionId: ID; role: 'user' | 'coach'; text: string; createdAt: string /* ISO */; feedback?: 'helped' | 'annoyed' }
 export const MOODS = ['Ça va', 'Fatigue', 'Tension', 'Tristesse', 'Ennui', 'Joie'] as const;
 export type Mood = typeof MOODS[number];
@@ -12,6 +12,8 @@ export interface WorkoutSet { id: ID; dayKey: string; createdAt: string; exercis
 export interface Win { id: ID; dayKey: string; createdAt: string; text: string }
 /** Un gain d'XP : le journal ne contient que des gains, il ne baisse jamais. */
 export interface XpEvent { id: ID; dayKey: string; createdAt: string; kind: 'set' | 'session' | 'win' | 'meal'; points: number }
+/** Un point d'humeur en un tap, hors repas. */
+export interface CheckIn { id: ID; dayKey: string; createdAt: string; mood: Mood }
 export interface MemoryNote { summary: string; updatedAt: string }
 /** Sauvegarde exportable : jamais la clé d'accès. */
-export interface Backup { version: 1; exportedAt: string; reminderTime: string | null; voice: VoiceId; messages: ChatMessage[]; meals: Meal[]; memory: MemoryNote | null; sets?: WorkoutSet[]; wins?: Win[]; xp?: XpEvent[]; favorites?: string[]; observationStart?: string | null; observationEnd?: string | null; deleted?: string[] }
+export interface Backup { version: 1; exportedAt: string; reminderTime: string | null; voice: VoiceId; messages: ChatMessage[]; meals: Meal[]; memory: MemoryNote | null; sets?: WorkoutSet[]; wins?: Win[]; xp?: XpEvent[]; favorites?: string[]; observationStart?: string | null; observationEnd?: string | null; deleted?: string[]; checkins?: CheckIn[] }

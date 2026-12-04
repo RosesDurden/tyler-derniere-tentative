@@ -1,4 +1,4 @@
-import { pullSync, pushSync, syncNow, SYNC_FILE } from './gist';
+import { pullSync, pushSync, syncNow, autoSyncIfDue, SYNC_FILE } from './gist';
 import { makeTestDeps } from '../../testing/helpers';
 
 /** Un faux api.github.com en mémoire. */
@@ -121,5 +121,25 @@ describe('sync Gist', () => {
     await b.db.addMeal({ id: 'k', dayKey: '2026-12-01', createdAt: '2026-12-01T13:00:00.000Z', text: 'garde', kcalMin: null, kcalMax: null });
     await expect(syncNow(b, 'un autre mot de passe', gh.f)).rejects.toMatchObject({ kind: 'wrong-passphrase' });
     expect((await b.db.listMeals('2026-12-01', '2026-12-01')).length).toBe(1);
+  });
+
+  describe('synchronisation automatique', () => {
+    it("ne fait rien si désactivée, sans jeton ou sans mot de passe retenu", async () => {
+      const deps = await makeTestDeps(); const gh = fakeGithub();
+      expect(await autoSyncIfDue(deps, gh.f)).toBe('skipped');
+      await deps.db.saveSettings({ syncAuto: true, syncToken: 't' });
+      expect(await autoSyncIfDue(deps, gh.f)).toBe('skipped');
+      expect(gh.calls.length).toBe(0);
+    });
+    it("synchronise à l'ouverture, puis pas avant 6 h ; un échec est silencieux", async () => {
+      const deps = await makeTestDeps(); const gh = fakeGithub();
+      await deps.db.saveSettings({ syncAuto: true, syncToken: 't', syncPass: PASS });
+      expect(await autoSyncIfDue(deps, gh.f)).toBe('done');
+      const n = gh.calls.length;
+      expect(await autoSyncIfDue(deps, gh.f)).toBe('skipped');
+      expect(gh.calls.length).toBe(n);
+      await deps.db.saveSettings({ syncLastAuto: '2000-01-01T00:00:00.000Z' });
+      expect(await autoSyncIfDue(deps, fakeGithub({ status: 401 }).f)).toBe('failed');
+    });
   });
 });

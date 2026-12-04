@@ -4,6 +4,7 @@ import { App } from './app/app';
 import { openAppDb } from './app/core/db';
 import { makeAsk } from './app/core/ai/client';
 import { DEPS, Deps } from './app/core/deps';
+import { autoSyncIfDue } from './app/core/sync/gist';
 import { renderStartupFallback } from './app/startup-fallback';
 
 async function start() {
@@ -15,5 +16,6 @@ async function start() {
     newId: () => crypto.randomUUID(),
   };
   await bootstrapApplication(App, { ...appConfig, providers: [...appConfig.providers, { provide: DEPS, useValue: deps }] });
+  void autoSyncIfDue(deps); // facultatif, silencieux : voir Réglages → Synchroniser
 }
 start().catch(() => renderStartupFallback(document.body));

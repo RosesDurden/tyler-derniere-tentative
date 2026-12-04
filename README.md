@@ -121,3 +121,9 @@ Facultatif, sans serveur à toi : un **Gist GitHub privé** contient une sauvega
 
 ## Repas par jour, oublis et glisser-déposer
 L'écran Repas montre les 7 derniers jours (aujourd'hui d'abord, puis « Hier », « dimanche 29 novembre »…), chacun avec ses repas. Pour un jour passé, « Ajouter un oubli » note un aliment oublié ; on peut aussi glisser un repas par sa poignée ⠿ vers un autre jour (Angular CDK, fonctionne au toucher) ou, dans son détail, « Déplacer vers… ». Un repas ajouté ou déplacé après coup est marqué « sans heure fiable » : il n'a pas d'heure et ne crée aucun intervalle dans le bilan d'observation ; il ne rapporte pas d'XP. Aucun total n'est affiché par jour sur cet écran.
+
+## Accueil « Aujourd'hui », humeur, synchronisation automatique
+- L'accueil montre « Aujourd'hui » : repas notés (sans aucun chiffre calorique), séries du jour, jour d'observation. « Ça ne va pas ce soir » reste en premier ; « Noter un repas », « Prendre / Choisir une photo » (la photo est remise à l'écran Repas, en mémoire seulement) et la synchronisation sont à portée d'un tap ; les autres écrans sont sous « Tous les écrans ».
+- **Point d'humeur** : six puces sur l'accueil, un tap, « Noté à HH:MM », aucun commentaire. Stocké dans un nouvel espace de la base (v4, ajouté sans toucher aux données existantes), inclus dans la sauvegarde, la synchronisation et le bilan d'observation (« Humeurs notées »).
+- **Synchronisation automatique** (Réglages, désactivée par défaut) : à l'ouverture, au plus toutes les 6 h, si le jeton et le mot de passe sont enregistrés ; silencieuse en cas d'échec. Les écrans déjà ouverts ne se rafraîchissent qu'à la navigation suivante.
+- Réglages : clés, sauvegarde et synchronisation sont réunies sous une seule rubrique.

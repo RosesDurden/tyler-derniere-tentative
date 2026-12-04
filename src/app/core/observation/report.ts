@@ -9,6 +9,7 @@ export interface Report {
   period: { start: string; end: string };
   days: DayLine[];
   evenings: string[];
+  checkins: { dayKey: string; items: { time: string; mood: string }[] }[];
   training: { dayKey: string; exercises: string[] }[];
   protein: { fromRecipes: number; keywordHits: number; unknown: number };
   totals: { dayKey: string; kcalMin: number; kcalMax: number; uncounted: number }[];
@@ -27,6 +28,7 @@ export async function buildReport(db: AppDb, period: { start: string; end: strin
   const last = period.end < today ? period.end : today;
   const meals = await db.listMeals(period.start, last);
   const sets = await db.listSets(period.start, last);
+  const checks = await db.listCheckins(period.start, last);
   const messages = (await db.exportAll()).messages;
 
   const days: DayLine[] = [];
@@ -82,7 +84,11 @@ export async function buildReport(db: AppDb, period: { start: string; end: strin
       uncounted: ofDay.length - counted.length,
     });
   }
-  return { period, days, evenings, training, protein, totals };
+  const checkins = [...new Set(checks.map(c => c.dayKey))].sort().map(k => ({
+    dayKey: k,
+    items: checks.filter(c => c.dayKey === k).sort((a, b) => a.createdAt.localeCompare(b.createdAt)).map(c => ({ time: hhmm(new Date(c.createdAt)), mood: c.mood })),
+  }));
+  return { period, days, evenings, checkins, training, protein, totals };
 }
 
 /** Le texte de la personne est cité tel quel, mais rendu inoffensif pour le Markdown. */
@@ -90,7 +96,7 @@ const esc = (t: string) => t.replace(/[<>]/g, '').replace(/[\\`*_{}\[\]()#+!|~]/
 
 export function reportToMarkdown(r: Report): string {
   const out: string[] = [`# Observation du ${r.period.start} au ${r.period.end}`, '', REPORT_NOTE, ''];
-  const nothing = r.days.every(d => d.meals.length === 0) && r.training.length === 0 && r.evenings.length === 0;
+  const nothing = r.days.every(d => d.meals.length === 0) && r.training.length === 0 && r.evenings.length === 0 && r.checkins.length === 0;
   if (nothing) return [...out, 'Rien de noté sur cette période.', ''].join('\n');
 
   out.push('## Journées', '');
@@ -109,6 +115,9 @@ export function reportToMarkdown(r: Report): string {
     const moods = d?.meals.filter(m => m.mood).map(m => m.mood).join(', ');
     out.push(`- ${k} : repas à ${d?.meals.map(m => m.time).filter(Boolean).join(', ') || 'aucune heure notée'}${moods ? ` · humeurs : ${moods}` : ''}${d?.intervals.length ? ` · intervalles : ${d.intervals.join(', ')}` : ''}`);
   }
+  out.push('', '## Humeurs notées', '', 'Notées par toi, à un moment donné de la journée.', '');
+  if (r.checkins.length === 0) out.push('Aucune notée sur cette période.');
+  for (const c of r.checkins) out.push(`- ${c.dayKey} : ${c.items.map(i => `${i.time} ${i.mood}`).join(', ')}`);
   out.push('', "## Entraînements notés dans l'appli", '', "Ce que tu fais ailleurs (Liftoff, cardio…) n'y figure pas.", '');
   if (r.training.length === 0) out.push('Aucun noté sur cette période.');
   for (const t of r.training) out.push(`- ${t.dayKey} : ${t.exercises.map(esc).join(', ')}`);

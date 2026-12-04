@@ -91,6 +91,7 @@ const VOICE_OPTIONS: { id: VoiceId; label: string }[] = [
             <button type="button" class="quiet" (click)="syncPullAsk.set(false)">Non, garder</button>
           </div>
         }
+        <label class="inline"><input id="sync-auto" type="checkbox" [checked]="syncAuto()" (change)="setSyncAuto($any($event.target).checked)" /> Synchroniser automatiquement à l'ouverture (toutes les 6 h, demande que le mot de passe soit retenu)</label>
         @if (syncMessage()) { <p id="sync-msg" role="status">{{ syncMessage() }}</p> }
       </section>
       </div>
@@ -141,6 +142,7 @@ export class SettingsComponent implements OnInit {
   syncTokenSaved = signal(false);
   syncPass = signal('');
   syncBusy = signal(false);
+  syncAuto = signal(false);
   syncMessage = signal('');
   syncPullAsk = signal(false);
   /** Remplaçable dans les tests. */
@@ -157,6 +159,7 @@ export class SettingsComponent implements OnInit {
     this.maskedKey.set(s.apiKey ? s.apiKey.slice(-4) : null);
     this.maskedImageKey.set(s.imageKey ? s.imageKey.slice(-4) : null);
     this.syncTokenSaved.set(!!s.syncToken);
+    this.syncAuto.set(!!s.syncAuto);
     this.storageProtected.set(await requestPersistence());
   }
 
@@ -232,6 +235,8 @@ export class SettingsComponent implements OnInit {
       this.backupMessage.set("Ce fichier n'est pas une sauvegarde valide.");
     }
   }
+
+  async setSyncAuto(on: boolean) { this.syncAuto.set(on); await this.deps.db.saveSettings({ syncAuto: on }); }
 
   async saveSyncToken(box: HTMLInputElement) {
     const t = this.syncTokenInput().trim();

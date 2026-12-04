@@ -31,4 +31,9 @@ describe('mergeBackups', () => {
     expect(m).toMatchObject({ voice: 'tyler', reminderTime: '21:00', favorites: ['r1', 'r2'], observationStart: '2026-12-01' });
     expect(m.memory!.summary).toBe('neuf');
   });
+
+  it("les points d'humeur des deux appareils sont réunis", () => {
+    const c = (id: string) => ({ id, dayKey: '2026-12-01', createdAt: '2026-12-01T10:00:00.000Z', mood: 'Joie' as const });
+    expect(mergeBackups(bk({ checkins: [c('a')] }), bk({ checkins: [c('a'), c('b')] }), now).checkins!.map(x => x.id).sort()).toEqual(['a', 'b']);
+  });
 });

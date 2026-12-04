@@ -1,5 +1,5 @@
 import { openDB, IDBPDatabase } from 'idb';
-import { Backup, ChatMessage, ID, Meal, MemoryNote, MOODS, Settings, VOICE_IDS, WorkoutSet, Win, XpEvent } from './types';
+import { Backup, ChatMessage, CheckIn, ID, Meal, MemoryNote, MOODS, Settings, VOICE_IDS, WorkoutSet, Win, XpEvent } from './types';
 import { isFavoriteId } from './recipes-gen';
 
 export interface AppDb {
@@ -20,6 +20,9 @@ export interface AppDb {
   listWins(fromDayKey: string, toDayKey: string): Promise<Win[]>;
   /** Les plus récentes d'abord. */
   listRecentWins(limit: number): Promise<Win[]>;
+  addCheckin(c: CheckIn): Promise<void>;
+  listCheckins(fromDayKey: string, toDayKey: string): Promise<CheckIn[]>;
+  deleteCheckin(id: ID): Promise<void>;
   addXp(e: XpEvent): Promise<void>;
   listXp(fromDayKey: string, toDayKey: string): Promise<XpEvent[]>;
   getMemory(): Promise<MemoryNote | null>;
@@ -68,6 +71,9 @@ export function validateBackup(b: any): asserts b is Backup {
     if (!isObj(e) || !isStr(e.id) || !isDay(e.dayKey) || !isStr(e.createdAt) || !['set', 'session', 'win', 'meal'].includes(e.kind)
       || !Number.isInteger(e.points) || e.points < 0 || e.points > 100) bad();
   }
+  for (const c of opt(b.checkins)) {
+    if (!isObj(c) || !isStr(c.id) || !isDay(c.dayKey) || !isStr(c.createdAt) || Number.isNaN(Date.parse(c.createdAt)) || !(MOODS as readonly unknown[]).includes(c.mood)) bad();
+  }
   for (const k of ['observationStart', 'observationEnd'] as const) {
     if (b[k] !== undefined && b[k] !== null && !(isDay(b[k]) && !Number.isNaN(Date.parse(b[k])))) bad();
   }
@@ -79,7 +85,7 @@ export function validateBackup(b: any): asserts b is Backup {
 }
 
 export async function openAppDb(name = 'compagnon'): Promise<AppDb> {
-  const db: IDBPDatabase = await openDB(name, 3, {
+  const db: IDBPDatabase = await openDB(name, 4, {
     upgrade(d, oldVersion) {
       if (oldVersion < 1) {
         d.createObjectStore('settings');
@@ -93,6 +99,9 @@ export async function openAppDb(name = 'compagnon'): Promise<AppDb> {
       }
       if (oldVersion < 3) {
         d.createObjectStore('xp', { keyPath: 'id' }).createIndex('dayKey', 'dayKey');
+      }
+      if (oldVersion < 4) {
+        d.createObjectStore('checkins', { keyPath: 'id' }).createIndex('dayKey', 'dayKey');
       }
       // Versions suivantes : « if (oldVersion < 4) { … } » sans toucher aux données existantes.
     },
@@ -153,6 +162,9 @@ export async function openAppDb(name = 'compagnon'): Promise<AppDb> {
       const all: Win[] = await db.getAll('wins');
       return all.sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, limit);
     },
+    async addCheckin(c) { await db.put('checkins', c); },
+    async listCheckins(from, to) { return db.getAllFromIndex('checkins', 'dayKey', IDBKeyRange.bound(from, to)); },
+    async deleteCheckin(id) { await db.delete('checkins', id); await forget(id); },
     async addXp(e) { await db.put('xp', e); },
     async listXp(from, to) {
       const all: XpEvent[] = await db.getAllFromIndex('xp', 'dayKey', IDBKeyRange.bound(from, to));
@@ -179,6 +191,7 @@ export async function openAppDb(name = 'compagnon'): Promise<AppDb> {
         sets: await db.getAll('sets'),
         wins: await db.getAll('wins'),
         xp: await db.getAll('xp'),
+        checkins: await db.getAll('checkins'),
         favorites: s.favorites,
         observationStart: s.observationStart,
         observationEnd: s.observationEnd,
@@ -187,7 +200,7 @@ export async function openAppDb(name = 'compagnon'): Promise<AppDb> {
     },
     async importAll(b) {
       validateBackup(b);
-      const tx = db.transaction(['messages', 'meals', 'memory', 'settings', 'sets', 'wins', 'xp'], 'readwrite');
+      const tx = db.transaction(['messages', 'meals', 'memory', 'settings', 'sets', 'wins', 'xp', 'checkins'], 'readwrite');
       await tx.objectStore('messages').clear();
       await tx.objectStore('meals').clear();
       await tx.objectStore('memory').clear();
@@ -199,6 +212,10 @@ export async function openAppDb(name = 'compagnon'): Promise<AppDb> {
       if (b.xp !== undefined) {
         await tx.objectStore('xp').clear();
         for (const e of b.xp) await tx.objectStore('xp').put(e);
+      }
+      if (b.checkins !== undefined) {
+        await tx.objectStore('checkins').clear();
+        for (const c of b.checkins) await tx.objectStore('checkins').put(c);
       }
       for (const s of b.sets ?? []) await tx.objectStore('sets').put(s);
       for (const w of b.wins ?? []) await tx.objectStore('wins').put(w);

@@ -34,6 +34,9 @@ La clé reste sur ton téléphone. Elle n'est jamais exportée dans les sauvegar
 ## Observation
 Sur l'accueil, « Observation » lance deux semaines où tu notes tes repas comme d'habitude (humeur, mot, heure : facultatifs). Le bilan, sur demande, décrit sans juger et s'exporte en fichier texte.
 
+## Un rituel à 18 h (facultatif)
+L'iPhone peut te rappeler d'ouvrir l'appli à l'heure où la journée bascule, sans serveur : app **Raccourcis** → onglet **Automatisation** → **Nouvelle** → **Heure de la journée** (par exemple 18:00, tous les jours) → action **Ouvrir l'URL** avec `https://rosesdurden.github.io/tyler-derniere-tentative/#/` (l'accueil, avec « Aujourd'hui »). Choisis **Exécuter immédiatement** si tu veux qu'elle s'ouvre seule, ou **Demander avant** pour garder la main. Tu peux la couper à tout moment.
+
 ## Si quelque chose ne va pas
 - **« Sur l'écran d'accueil » n'apparaît pas :** tu n'es pas dans Safari, ou tu es en navigation privée.
 - **Le coach répond toujours la même phrase douce :** la clé manque, est fausse ou n'a plus de crédit ; une petite ligne l'indique sous le message. Vérifie dans Réglages → Tester la connexion.

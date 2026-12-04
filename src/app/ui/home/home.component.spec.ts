@@ -138,6 +138,13 @@ describe('HomeComponent', () => {
       expect(root.querySelector('#today-obs')!.textContent).toContain('jour 1 sur 14');
       expect(root.querySelector('#today')!.textContent).not.toMatch(/kcal/);
     });
+    it("un point d'humeur en un tap : enregistré, « Noté à HH:MM », sans commentaire", async () => {
+      const { deps, root } = await mount();
+      (root.querySelector('.checkin-mood[data-mood="Fatigue"]') as HTMLElement).click();
+      await new Promise(r => setTimeout(r, 40));
+      expect((await deps.db.listCheckins('2026-12-01', '2026-12-01'))[0]).toMatchObject({ mood: 'Fatigue', dayKey: '2026-12-01' });
+      expect(root.querySelector('#checkin-msg')!.textContent).toMatch(/^Noté à \d\d:\d\d\.$/);
+    });
     it("un bouton photo remet l'image à l'écran Repas (en mémoire) et y mène", async () => {
       const { root } = await mount();
       const nav = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);

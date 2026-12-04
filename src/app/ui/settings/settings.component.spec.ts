@@ -238,4 +238,12 @@ describe('SettingsComponent regroupement', () => {
     for (const sel of ['#api-key', '#image-key', '#export', '#import', '#sync-token', '#sync-push']) expect(g.querySelector(sel)).not.toBeNull();
     expect(g.querySelector('h2')!.textContent).toContain('Clés, sauvegardes, synchronisation');
   });
+
+  it("la synchronisation automatique est désactivée par défaut et s'active d'un toucher", async () => {
+    const { deps, root, flush } = await setup();
+    const box = root.querySelector<HTMLInputElement>('#sync-auto')!;
+    expect(box.checked).toBe(false);
+    box.click(); await flush();
+    expect((await deps.db.getSettings()).syncAuto).toBe(true);
+  });
 });

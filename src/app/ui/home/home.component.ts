@@ -2,6 +2,7 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { dayKey } from '../../core/dates';
 import { handOffPhoto } from '../../core/meals/handoff';
+import { MOODS, Mood } from '../../core/types';
 import { observationState, OBSERVATION_DAYS } from '../../core/observation/period';
 import { DEPS } from '../../core/deps';
 import { SyncError, SyncErrorKind, syncNow } from '../../core/sync/gist';
@@ -39,6 +40,12 @@ const SYNC_TEXT: Record<SyncErrorKind, string> = {
           <p id="today-meals">{{ todayMeals().length }} repas noté{{ todayMeals().length > 1 ? 's' : '' }}</p>
           <ul class="today-list">@for (t of todayMeals().slice(-4); track $index) { <li>{{ t }}</li> }</ul>
         } @else { <p id="today-meals">Rien noté pour l'instant.</p> }
+        <div id="checkin" class="chips" role="group" aria-label="Comment tu te sens ? (facultatif)">
+          @for (m of moods; track m) {
+            <button type="button" class="checkin-mood" [attr.data-mood]="m" [attr.aria-pressed]="lastMood() === m" (click)="checkIn(m)">{{ m }}</button>
+          }
+        </div>
+        @if (checkMsg()) { <p id="checkin-msg" role="status" class="note">{{ checkMsg() }}</p> }
         @if (todaySets()) { <p id="today-sets">Séance : {{ todaySets() }} série{{ todaySets() > 1 ? 's' : '' }} notée{{ todaySets() > 1 ? 's' : '' }}</p> }
       </section>
 
@@ -124,6 +131,9 @@ export class HomeComponent implements OnInit {
   obsDay = signal(0);
   todayMeals = signal<string[]>([]);
   todaySets = signal(0);
+  moods = MOODS;
+  lastMood = signal<Mood | null>(null);
+  checkMsg = signal('');
 
   async ngOnInit() {
     const today = dayKey(this.deps.now());
@@ -132,6 +142,16 @@ export class HomeComponent implements OnInit {
     const ms = await this.deps.db.listMeals(today, today);
     this.todayMeals.set(ms.sort((a, b) => (a.eatenAt ?? a.createdAt).localeCompare(b.eatenAt ?? b.createdAt)).map(m => m.text));
     this.todaySets.set((await this.deps.db.listSets(today, today)).length);
+    const cs = (await this.deps.db.listCheckins(today, today)).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    this.lastMood.set(cs.length ? cs[cs.length - 1].mood : null);
+  }
+
+  /** Un tap, aucun commentaire en retour : juste « noté ». */
+  async checkIn(m: Mood) {
+    const now = this.deps.now();
+    await this.deps.db.addCheckin({ id: this.deps.newId(), dayKey: dayKey(now), createdAt: now.toISOString(), mood: m });
+    this.lastMood.set(m);
+    this.checkMsg.set(`Noté à ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}.`);
   }
 
   /** La photo part vers l'écran Repas, qui l'analyse ; rien n'est enregistré ici. */
