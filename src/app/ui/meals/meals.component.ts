@@ -1,3 +1,4 @@
+import { macrosText } from '../../core/meals/totals';
 import { DayTotalsComponent } from '../totals/day-totals.component';
 import { DEFAULT_TARGETS, dayTotals } from '../../core/meals/totals';
 import { Targets } from '../../core/types';
@@ -118,7 +119,7 @@ type Stage = 'idle' | 'proposal' | 'failed' | 'manual' | 'scan' | 'product' | 'p
 
       @if (stage() === 'proposal') {
         <section id="proposal">
-          <p>Estimation : environ {{ proposal()!.kcalMin }} – {{ proposal()!.kcalMax }} kcal</p>
+          <p>Estimation : environ {{ proposal()!.kcalMin }} – {{ proposal()!.kcalMax }} kcal@if (proposal()!.macros) { <br /><small id="proposal-macros">{{ macrosText(proposal()!.macros!) }}</small> }</p>
           <button id="keep" type="button" (click)="keep(box)">Garder</button>
           <button id="correct" type="button" (click)="stage.set('manual')">Corriger</button>
           <button id="no-numbers" type="button" (click)="noNumbers(box)">Noter sans chiffres</button>
@@ -386,8 +387,11 @@ export class MealsComponent implements OnInit, OnDestroy {
   }
 
   detail(m: Meal) {
-    return m.kcalMin == null ? 'Noté sans chiffres' : m.kcalMin === m.kcalMax ? `environ ${m.kcalMin} kcal` : `environ ${m.kcalMin} – ${m.kcalMax} kcal`;
+    if (m.kcalMin == null) return 'Noté sans chiffres';
+    const kcal = m.kcalMin === m.kcalMax ? `environ ${m.kcalMin} kcal` : `environ ${m.kcalMin} – ${m.kcalMax} kcal`;
+    return m.macros ? `${kcal} · ${macrosText(m.macros)}` : `${kcal} · macros : « Estimer à nouveau » les calcule`;
   }
+  macrosText = macrosText;
 
   toggle(id: string) {
     this.open.update(o => (o === id ? null : id));

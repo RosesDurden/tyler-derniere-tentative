@@ -39,3 +39,7 @@ export function parseTargets(f: Record<'kcal' | 'carbs' | 'protein' | 'fat', { m
   }
   return out as Targets;
 }
+
+/** « glucides 70 g · protéines 25 g · lipides 15 g » */
+export const macrosText = (m: { carbs: number; protein: number; fat: number }) =>
+  `glucides ${Math.round(m.carbs)} g · protéines ${Math.round(m.protein)} g · lipides ${Math.round(m.fat)} g`;

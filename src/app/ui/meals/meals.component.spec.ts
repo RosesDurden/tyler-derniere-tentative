@@ -65,6 +65,16 @@ describe('MealsComponent', () => {
     expect(root.querySelector('#meal-list')!.textContent).toContain('300');
   });
 
+  it('le détail des macros est montré avec la proposition et sur chaque repas noté', async () => {
+    const { root, click } = await setup(async () => '{"kcalMin":500,"kcalMax":600,"proteines":25,"glucides":70,"lipides":15}');
+    type(root.querySelector<HTMLTextAreaElement>('#meal-text')!, 'pâtes au fromage');
+    await click('#estimate');
+    expect(root.querySelector('#proposal-macros')!.textContent).toContain('glucides 70 g · protéines 25 g · lipides 15 g');
+    await click('#keep');
+    await click('.meal-item');
+    expect(root.querySelector('.detail')!.textContent).toContain('glucides 70 g · protéines 25 g · lipides 15 g');
+  });
+
   it('« Supprimer » retire un repas de la liste et de la base, sans rien dire de plus', async () => {
     const { deps, root, click } = await setup(async () => '{"kcalMin":300,"kcalMax":400}');
     type(root.querySelector<HTMLTextAreaElement>('#meal-text')!, 'pâtes');

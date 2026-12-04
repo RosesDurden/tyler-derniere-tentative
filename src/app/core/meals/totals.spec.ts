@@ -47,3 +47,8 @@ describe('repères et totaux', () => {
     expect(await estimateAndStore(deps, s)).toBe(false);
   });
 });
+
+import { macrosText } from './totals';
+describe('macrosText', () => {
+  it('détail des macros en clair', () => expect(macrosText({ carbs: 70.4, protein: 25, fat: 14.6 })).toBe('glucides 70 g · protéines 25 g · lipides 15 g'));
+});
