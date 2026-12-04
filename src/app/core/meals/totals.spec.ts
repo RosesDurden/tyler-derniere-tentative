@@ -42,7 +42,8 @@ describe('repères et totaux', () => {
     deps.ask.mockImplementation(async () => '{"kcalMin":400,"kcalMax":500,"proteines":15,"glucides":70,"lipides":10}');
     expect(await estimateAndStore(deps, m)).toBe(true);
     const [s] = await deps.db.listMeals('2026-12-01', '2026-12-01');
-    expect(s).toMatchObject({ kcalMin: 400, kcalMax: 500, macros: { protein: 15, carbs: 70, fat: 10 } });
+    expect(s.macros).toEqual({ protein: 15, carbs: 70, fat: 10 });
+    expect(Math.round((s.kcalMin! + s.kcalMax!) / 2)).toBe(430); // 70 × 4 + 15 × 4 + 10 × 9
     deps.ask.mockImplementation(async () => 'bla');
     expect(await estimateAndStore(deps, s)).toBe(false);
   });
@@ -51,4 +52,36 @@ describe('repères et totaux', () => {
 import { macrosText } from './totals';
 describe('macrosText', () => {
   it('détail des macros en clair', () => expect(macrosText({ carbs: 70.4, protein: 25, fat: 14.6 })).toBe('glucides 70 g · protéines 25 g · lipides 15 g'));
+});
+
+import { backfillMacros, kcalOfMacros, macrosForKcal, withKcalFromMacros } from './estimate';
+describe('macros et kcal', () => {
+  it('kcal = glucides × 4 + lipides × 9 + protéines × 4', () => expect(kcalOfMacros({ carbs: 70, protein: 25, fat: 15 })).toBe(515));
+  it('une estimation est recalée sur ses macros, même largeur relative', () => {
+    const e = withKcalFromMacros({ kcalMin: 400, kcalMax: 600, macros: { carbs: 70, protein: 25, fat: 15 } });
+    expect(e.kcalMin).toBeLessThan(515); expect(e.kcalMax).toBeGreaterThan(515);
+    expect(Math.round((e.kcalMin + e.kcalMax) / 2)).toBe(515);
+    expect(parseEstimate('{"kcalMin":400,"kcalMax":600,"proteines":25,"glucides":70,"lipides":15}')).toMatchObject(e);
+  });
+  it('un chiffre exact est conservé : les macros s\'ajustent', () => {
+    const m = macrosForKcal({ carbs: 70, protein: 25, fat: 15 }, 1030);
+    expect(Math.abs(kcalOfMacros(m) - 1030)).toBeLessThan(25);
+  });
+  it('backfillMacros complète les repas incomplets, garde un chiffre exact, s\'arrête au premier échec', async () => {
+    const deps = await makeTestDeps();
+    await deps.db.addMeal(meal({ id: 'a', createdAt: '2026-12-01T10:00:00Z', text: 'riz', kcalMin: 400, kcalMax: 600 }));
+    await deps.db.addMeal(meal({ id: 'b', createdAt: '2026-12-01T11:00:00Z', text: 'pomme', kcalMin: 100, kcalMax: 100 }));
+    await deps.db.addMeal(meal({ id: 'c', createdAt: '2026-12-01T12:00:00Z', text: 'pâtes', kcalMin: null, kcalMax: null }));
+    await deps.db.addMeal(meal({ id: 'd', text: 'déjà', kcalMin: 300, kcalMax: 300, macros: { carbs: 30, protein: 20, fat: 10 } }));
+    deps.ask.mockImplementation(async () => '{"kcalMin":400,"kcalMax":600,"proteines":25,"glucides":70,"lipides":15}');
+    expect(await backfillMacros(deps)).toBe(3);
+    const by = Object.fromEntries((await deps.db.listMeals('0000-01-01', '9999-12-31')).map(m => [m.id, m]));
+    expect(by['a'].macros).toEqual({ protein: 25, carbs: 70, fat: 15 });
+    expect(by['b']).toMatchObject({ kcalMin: 100, kcalMax: 100 }); expect(by['b'].macros).toBeDefined();
+    expect(by['c'].kcalMin).not.toBeNull();
+    expect(by['d'].macros).toEqual({ carbs: 30, protein: 20, fat: 10 });
+    deps.ask.mockImplementation(async () => { throw new (await import('../ai/client')).AiError('no-key'); });
+    await deps.db.addMeal(meal({ id: 'e', text: 'x' }));
+    expect(await backfillMacros(deps)).toBe(0);
+  });
 });
