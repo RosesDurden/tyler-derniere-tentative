@@ -15,6 +15,7 @@ import { TenuesComponent } from './ui/tenues/tenues.component';
 import { RecettesComponent } from './ui/recettes/recettes.component';
 import { PlanComponent } from './ui/plan/plan.component';
 import { ObservationComponent } from './ui/observation/observation.component';
+import { FrigoComponent } from './ui/frigo/frigo.component';
 
 export const routes: Routes = [
   { path: '', component: HomeComponent },
@@ -26,6 +27,7 @@ export const routes: Routes = [
   { path: 'parole', component: ParoleComponent },
   { path: 'tenues', component: TenuesComponent },
   { path: 'recettes', component: RecettesComponent },
+  { path: 'frigo', component: FrigoComponent },
   { path: 'plan', component: PlanComponent },
   { path: 'observation', component: ObservationComponent },
   { path: 'bien', component: BienComponent },

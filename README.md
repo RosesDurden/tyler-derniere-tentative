@@ -127,3 +127,7 @@ L'écran Repas montre les 7 derniers jours (aujourd'hui d'abord, puis « Hier »
 - **Point d'humeur** : six puces sur l'accueil, un tap, « Noté à HH:MM », aucun commentaire. Stocké dans un nouvel espace de la base (v4, ajouté sans toucher aux données existantes), inclus dans la sauvegarde, la synchronisation et le bilan d'observation (« Humeurs notées »).
 - **Synchronisation automatique** (Réglages, désactivée par défaut) : à l'ouverture, au plus toutes les 6 h, si le jeton et le mot de passe sont enregistrés ; silencieuse en cas d'échec. Les écrans déjà ouverts ne se rafraîchissent qu'à la navigation suivante.
 - Réglages : clés, sauvegarde et synchronisation sont réunies sous une seule rubrique.
+
+## Frigo, cellier, placard → recettes
+
+Écran `#/frigo` : on photographie le frigo, le cellier ou le placard (plusieurs photos possibles). Claude repère les aliments, on décoche ce qui est faux, on ajoute à la main, puis il propose 3 recettes végétariennes pour 4 portions, avec grammages, matériel, étapes guidées et « à acheter ». Les photos ne sont jamais conservées ; la liste d'aliments reste sur l'appareil (localStorage). Les recettes proposées passent un filtre (ni viande, ni calories, ni régime).
