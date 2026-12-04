@@ -14,10 +14,12 @@ describe('generateRecipe', () => {
       expect(r.category).toBe(c.id);
       expect(r.ingredients.length).toBeGreaterThanOrEqual(2);
       expect(r.steps.length).toBeGreaterThanOrEqual(2);
-      expect(r.steps.length).toBeLessThanOrEqual(4);
+      expect(r.steps.length).toBeLessThanOrEqual(12);
+      expect(r.equipment.length).toBeGreaterThan(0);
+      expect(r.steps.join(' ')).not.toMatch(/\{[a-z0-9-]+\}/);
       expect(r.contains).toBeTruthy();
-      expect(r.serves).toBe(1);
-      for (const i of r.ingredients) expect(i.split(' : ')[1] ?? '', r.id + ' : ' + i).toMatch(/\d|½|poignée|cuillère|pincée|filet|tranche|carré|pot|bol|verre|boîte|boule|grappe|bloc|paquet|moyenne/);
+      expect(r.serves).toBe(4);
+      for (const i of r.ingredients) expect(i, r.id).toMatch(/^(\d|½|un |une )|au goût/);
       expect(r.contains).not.toMatch(/\d/);
       const all = [r.title, ...r.ingredients, ...r.steps, r.contains].join(' ');
       expect(all, r.id).not.toMatch(VEG);

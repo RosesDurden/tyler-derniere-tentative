@@ -71,8 +71,8 @@ describe('RecettesComponent', () => {
   it('quantités visibles et « pour N personne(s) » ; « J\'ai mangé ça » ajoute aux repas du jour, sans chiffres, avec XP', async () => {
     const { deps, root, click } = await setup();
     await click('.recipe-head');
-    expect(root.querySelector('.recipe-body .ingredients li')!.textContent).toContain(' : ');
-    expect(root.querySelector('.recipe-body .serves')!.textContent).toMatch(/Pour \d personne/);
+    expect(root.querySelector('.recipe-body .ingredients li')!.textContent).toMatch(/^\d+ g de flocons/);
+    expect(root.querySelector('.recipe-body .serves')!.textContent).toMatch(/Pour 4 portions/);
     await click('.log-meal');
     expect(root.querySelector('#logged')!.textContent).toMatch(/repas d'aujourd'hui/);
     const meals = await deps.db.listMeals('2026-12-01', '2026-12-01');

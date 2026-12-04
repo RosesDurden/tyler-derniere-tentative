@@ -1,7 +1,8 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { DEPS } from '../../core/deps';
-import { CATEGORIES, CategoryId, Recipe, RECIPES, recipesFor } from '../../core/recipes';
+import { CATEGORIES, CategoryId, Recipe, RECIPES, forPortions, recipesFor } from '../../core/recipes';
+import { DEFAULT_PORTIONS, MAX_PORTIONS, MIN_PORTIONS } from '../../core/cooking';
 import { findRecipe, randomRecipe } from '../../core/recipes-gen';
 import { saveMeal } from '../../core/meals/estimate';
 import { awardForMeal } from '../../core/xp/xp';
@@ -34,11 +35,18 @@ type Tab = CategoryId | 'favoris';
         </div>
         @if (open() === r.id) {
           <div class="recipe-body">
-            <p class="serves note">Pour {{ r.serves }} personne{{ r.serves > 1 ? 's' : '' }} · en mesures de cuisine, ajuste à ta faim.</p>
+            <p class="serves note">Pour {{ portions() }} portion{{ portions() > 1 ? 's' : '' }}{{ portions() === 4 ? ' (2 personnes × 2 repas)' : '' }}.</p>
+            <div class="portions" role="group" aria-label="Nombre de portions">
+              <button type="button" class="portions-less" aria-label="Une portion de moins" [disabled]="portions() <= min" (click)="setPortions(portions() - 1)">−</button>
+              <span class="portions-n" aria-live="polite">{{ portions() }}</span>
+              <button type="button" class="portions-more" aria-label="Une portion de plus" [disabled]="portions() >= max" (click)="setPortions(portions() + 1)">+</button>
+            </div>
             <h3>Ingrédients</h3>
-            <ul class="ingredients">@for (i of r.ingredients; track i) { <li>{{ i }}</li> }</ul>
-            <h3>Étapes</h3>
-            <ol class="steps">@for (s of r.steps; track s) { <li>{{ s }}</li> }</ol>
+            <ul class="ingredients">@for (i of scaled(r).ingredients; track i) { <li>{{ i }}</li> }</ul>
+            <h3>Matériel</h3>
+            <p class="equipment">{{ r.equipment.join(', ') }}.</p>
+            <h3>Étapes, pas à pas</h3>
+            <ol class="steps">@for (s of scaled(r).steps; track s) { <li>{{ s }}</li> }</ol>
             <h3>Ce que ça apporte</h3>
             <p class="contains">{{ r.contains }}</p>
             @if (r.tip) { <p class="note">{{ r.tip }}</p> }
@@ -61,6 +69,11 @@ export class RecettesComponent implements OnInit {
   open = signal<string | null>(null);
   favorites = signal<string[]>([]);
   logged = signal<string | null>(null);
+  portions = signal(DEFAULT_PORTIONS);
+  min = MIN_PORTIONS;
+  max = MAX_PORTIONS;
+  scaled(r: Recipe) { return forPortions(r, this.portions()); }
+  setPortions(n: number) { this.portions.set(Math.min(MAX_PORTIONS, Math.max(MIN_PORTIONS, n))); }
   extra = signal<Recipe[]>([]);
   list = computed<Recipe[]>(() => {
     const c = this.cat();

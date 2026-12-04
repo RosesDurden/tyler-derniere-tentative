@@ -6,11 +6,15 @@ describe('RECIPES', () => {
     for (const c of CATEGORIES) expect(recipesFor(c.id).length).toBeGreaterThanOrEqual(4);
     expect(new Set(RECIPES.map(r => r.id)).size).toBe(RECIPES.length);
   });
-  it('chaque recette : ingrédients, 2 à 4 étapes, durée', () => {
+  it('chaque recette : ingrédients, étapes guidées, durée', () => {
     for (const r of RECIPES) {
       expect(r.ingredients.length, r.id).toBeGreaterThanOrEqual(2);
       expect(r.steps.length, r.id).toBeGreaterThanOrEqual(2);
-      expect(r.steps.length, r.id).toBeLessThanOrEqual(4);
+      expect(r.steps.length, r.id).toBeLessThanOrEqual(12);
+      expect(r.equipment.length, r.id).toBeGreaterThan(0);
+      expect(r.serves, r.id).toBe(4);
+      expect(r.steps.join(' '), r.id).not.toMatch(/\{[a-z0-9-]+\}/);
+      for (const t of r.rawSteps.join(' ').match(/\{([a-z0-9-]+)\}/g) ?? []) expect(r.items.some(x => `{${x.id}}` === t), r.id + ' ' + t).toBe(true);
       expect(r.minutes, r.id).toBeGreaterThan(0);
     }
   });
@@ -23,14 +27,10 @@ describe('RECIPES', () => {
     for (const r of RECIPES) expect([r.title, r.tip ?? '', ...r.ingredients, ...r.steps].join(' '), r.id).not.toMatch(re);
   });
 
-  it('chaque ingrédient a un ordre de grandeur en mesures de cuisine (poignée, cuillère, tranche…)', () => {
-    const Q = /\d|½|poignée|cuillère|pincée|filet|noisette|au goût|à ta guise|tranche|carré|pot|bol|verre|boîte|boule|gousse/;
-    for (const r of RECIPES) for (const i of r.ingredients) {
-      expect(i, r.id + ' : ' + i).toContain(' : ');
-      expect(i.split(' : ')[1], r.id + ' : ' + i).toMatch(Q);
-    }
+  it('chaque ingrédient commence par une quantité (ou « au goût »)', () => {
+    for (const r of RECIPES) for (const i of r.ingredients) expect(i, r.id).toMatch(/^(\d|½|un |une )|au goût/);
   });
   it('« pour N personnes » valide', () => {
-    for (const r of RECIPES) { expect(Number.isInteger(r.serves)).toBe(true); expect(r.serves).toBeGreaterThanOrEqual(1); expect(r.serves).toBeLessThanOrEqual(6); }
+    for (const r of RECIPES) { expect(Number.isInteger(r.serves)).toBe(true); expect(r.serves).toBeGreaterThanOrEqual(1); expect(r.serves).toBeLessThanOrEqual(8); }
   });
 });
