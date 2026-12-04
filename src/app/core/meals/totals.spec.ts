@@ -44,6 +44,7 @@ describe('repères et totaux', () => {
     const [s] = await deps.db.listMeals('2026-12-01', '2026-12-01');
     expect(s.macros).toEqual({ protein: 15, carbs: 70, fat: 10 });
     expect(Math.round((s.kcalMin! + s.kcalMax!) / 2)).toBe(430); // 70 × 4 + 15 × 4 + 10 × 9
+    localStorage.removeItem('compagnon.estimates');
     deps.ask.mockImplementation(async () => 'bla');
     expect(await estimateAndStore(deps, s)).toBe(false);
   });
@@ -100,4 +101,30 @@ describe('parseEstimate : macros tolérantes', () => {
     expect(e.macros).toEqual({ protein: 40, carbs: 60, fat: Math.round((700 - 240 - 160) / 9) });
   });
   it('rien d\'exploitable : kcal seulement', () => expect(parseEstimate(`{${kcal},"proteines":"beaucoup"}`)!.macros).toBeUndefined());
+});
+
+import { estimateMeal } from './estimate';
+import { makeAsk } from '../ai/client';
+describe('estimation reproductible', () => {
+  beforeEach(() => localStorage.removeItem('compagnon.estimates'));
+  it('même description = même résultat, sans nouvel appel', async () => {
+    const deps = await makeTestDeps();
+    let n = 0;
+    deps.ask.mockImplementation(async () => `{"kcalMin":${500 + 10 * n++},"kcalMax":700,"proteines":25,"glucides":70,"lipides":15}`);
+    const a = await estimateMeal(deps, '2 tortillas, poulet');
+    const b = await estimateMeal(deps, '  2 Tortillas,  POULET ');
+    expect(b).toEqual(a);
+    expect(deps.ask).toHaveBeenCalledTimes(1);
+    expect(deps.ask.mock.calls[0][0].temperature).toBe(0);
+  });
+  it('makeAsk envoie la température, et la retire si le modèle la refuse', async () => {
+    const bodies: any[] = [];
+    const f = (async (_u: string, init: any) => {
+      bodies.push(JSON.parse(init.body));
+      return bodies.length === 1 ? new Response(JSON.stringify({ error: { message: '`temperature` is not supported' } }), { status: 400 }) : new Response(JSON.stringify({ content: [{ type: 'text', text: 'ok' }] }));
+    }) as unknown as typeof fetch;
+    const ask = makeAsk(async () => 'k', f);
+    expect(await ask({ model: 'm', system: 's', messages: [], maxTokens: 1, temperature: 0 })).toBe('ok');
+    expect(bodies[0].temperature).toBe(0); expect('temperature' in bodies[1]).toBe(false);
+  });
 });

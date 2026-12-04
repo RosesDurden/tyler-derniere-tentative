@@ -10,7 +10,7 @@ export type EstimateResult = { ok: true; estimate: MealEstimate } | { ok: false;
 
 const SYSTEM =
   'Estime les calories et les macronutriments d\'un repas décrit en français. Réponds UNIQUEMENT par un JSON de la forme ' +
-  '{"kcalMin":<entier>,"kcalMax":<entier>,"proteines":<grammes>,"glucides":<grammes>,"lipides":<grammes>} (fourchette réaliste pour les calories, valeur centrale en grammes : un nombre entier, sans unité ni fourchette, pour chacun des trois macronutriments), sans aucun commentaire ni jugement.';
+  '{"kcalMin":<entier>,"kcalMax":<entier>,"proteines":<grammes>,"glucides":<grammes>,"lipides":<grammes>} (base-toi sur les quantités indiquées, ou à défaut sur des portions standard ; fourchette réaliste pour les calories, valeur centrale en grammes : un nombre entier, sans unité ni fourchette, pour chacun des trois macronutriments), sans aucun commentaire ni jugement.';
 
 const num = (v: unknown) => {
   if (typeof v === 'number') return Math.round(v);
@@ -89,12 +89,33 @@ export function parseManualKcal(input: string): number | null {
   return n > 0 && n <= 20000 ? n : null;
 }
 
-/** Utilisé pour un repas à la fois, jamais pour l'historique. */
+const CACHE_KEY = 'compagnon.estimates';
+const norm = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+function cacheGet(text: string): MealEstimate | null {
+  try { const e = JSON.parse(localStorage.getItem(CACHE_KEY) ?? '{}')[norm(text)]; return e && valid(e.kcalMin, e.kcalMax) ? e : null; } catch { return null; }
+}
+function cachePut(text: string, e: MealEstimate) {
+  try {
+    const all = JSON.parse(localStorage.getItem(CACHE_KEY) ?? '{}');
+    delete all[norm(text)]; all[norm(text)] = e;
+    const keys = Object.keys(all); for (const k of keys.slice(0, Math.max(0, keys.length - 200))) delete all[k];
+    localStorage.setItem(CACHE_KEY, JSON.stringify(all));
+  } catch { /* stockage indisponible */ }
+}
+
+/**
+ * Estimation par l'IA à partir de la description (pas de base de données nutritionnelle) : température 0 pour qu'elle soit
+ * reproductible, et une même description redonne toujours le même résultat (mémorisé sur l'appareil).
+ * Pour obtenir un autre résultat, il faut changer la description (par exemple préciser les quantités).
+ */
 export async function estimateMeal(deps: Deps, text: string): Promise<EstimateResult> {
   if (!text.trim()) return { ok: false, reason: 'invalid' };
+  const hit = cacheGet(text);
+  if (hit && hit.macros) return { ok: true, estimate: hit };
   try {
-    const raw = await deps.ask({ model: MODEL_LIGHT, system: SYSTEM, messages: [{ role: 'user', content: text }], maxTokens: 600 });
+    const raw = await deps.ask({ model: MODEL_LIGHT, system: SYSTEM, messages: [{ role: 'user', content: text }], maxTokens: 600, temperature: 0 });
     const estimate = parseEstimate(raw);
+    if (estimate) cachePut(text, estimate);
     return estimate ? { ok: true, estimate } : { ok: false, reason: 'invalid', detail: raw.trim().slice(0, 160) };
   } catch (e) {
     return e instanceof AiError ? { ok: false, reason: e.kind, status: e.status, detail: e.detail } : { ok: false, reason: 'invalid' };

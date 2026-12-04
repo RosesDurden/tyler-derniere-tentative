@@ -10,6 +10,8 @@ export interface AiRequest {
   system: string;
   messages: { role: 'user' | 'assistant'; content: string | AiBlock[] }[];
   maxTokens: number;
+  /** 0 = réponses reproductibles (estimations). Retiré tout seul si le modèle refuse ce réglage. */
+  temperature?: number;
 }
 export type AiErrorKind = 'no-key' | 'auth' | 'network' | 'rate' | 'server' | 'bad-response';
 export class AiError extends Error {
@@ -22,18 +24,23 @@ export function makeAsk(getApiKey: () => Promise<string | null>, fetchImpl: type
   return async req => {
     const key = await getApiKey();
     if (!key) throw new AiError('no-key');
+    const send = (withTemp: boolean) => fetchImpl('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'x-api-key': key,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true',
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({ model: req.model, system: req.system, messages: req.messages, max_tokens: req.maxTokens, ...(withTemp && req.temperature !== undefined ? { temperature: req.temperature } : {}) }),
+    });
     let res: Response;
     try {
-      res = await fetchImpl('https://api.anthropic.com/v1/messages', {
-        method: 'POST',
-        headers: {
-          'x-api-key': key,
-          'anthropic-version': '2023-06-01',
-          'anthropic-dangerous-direct-browser-access': 'true',
-          'content-type': 'application/json',
-        },
-        body: JSON.stringify({ model: req.model, system: req.system, messages: req.messages, max_tokens: req.maxTokens }),
-      });
+      res = await send(true);
+      if (res.status === 400 && req.temperature !== undefined) {
+        const m = await res.clone().json().then(j => String(j?.error?.message ?? ''), () => '');
+        if (/temperature/i.test(m)) res = await send(false);
+      }
     } catch {
       throw new AiError('network');
     }
