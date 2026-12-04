@@ -7,9 +7,11 @@ import { DEPS, Deps } from './app/core/deps';
 import { fixRecipePortions } from './app/core/meals/portion';
 import { backfillMacros } from './app/core/meals/estimate';
 import { autoSyncIfDue } from './app/core/sync/gist';
+import { installBusy } from './app/core/busy';
 import { renderStartupFallback } from './app/startup-fallback';
 
 async function start() {
+  installBusy();
   const db = await openAppDb();
   const deps: Deps = {
     db,
