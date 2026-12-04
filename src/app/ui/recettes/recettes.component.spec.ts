@@ -77,7 +77,7 @@ describe('RecettesComponent', () => {
     expect(root.querySelector('#logged')!.textContent).toMatch(/repas d'aujourd'hui/);
     const meals = await deps.db.listMeals('2026-12-01', '2026-12-01');
     expect(meals.length).toBe(1);
-    expect(meals[0].text).toBe('Porridge banane-cannelle');
+    expect(meals[0].text).toBe('Porridge banane-cannelle (1 portion)');
     expect(meals[0].kcalMin).toBeNull();
     expect(meals[0].recipeId).toBe('porridge');
     expect((await deps.db.listXp('2026-12-01', '2026-12-01')).map(e => e.kind)).toEqual(['meal']);

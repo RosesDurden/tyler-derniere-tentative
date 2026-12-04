@@ -4,6 +4,7 @@ import { DEPS } from '../../core/deps';
 import { CATEGORIES, CategoryId, Recipe, RECIPES, forPortions, recipesFor } from '../../core/recipes';
 import { DEFAULT_PORTIONS, MAX_PORTIONS, MIN_PORTIONS } from '../../core/cooking';
 import { findRecipe, randomRecipe } from '../../core/recipes-gen';
+import { portionText } from '../../core/meals/portion';
 import { saveMeal } from '../../core/meals/estimate';
 import { awardForMeal } from '../../core/xp/xp';
 
@@ -104,7 +105,7 @@ export class RecettesComponent implements OnInit {
 
   /** Ajoute la recette aux repas du jour, sans chiffres ; l'XP part en silence comme pour un repas noté. */
   async logMeal(r: Recipe) {
-    await saveMeal(this.deps, r.title, null, { recipeId: r.id });
+    await saveMeal(this.deps, portionText(r.title), null, { recipeId: r.id });
     await awardForMeal(this.deps);
     this.logged.set(r.id);
   }

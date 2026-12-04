@@ -4,6 +4,7 @@ import { dayKey } from '../../core/dates';
 import { planFor, PlanSlot, SlotId } from '../../core/plan';
 import { Recipe } from '../../core/recipes';
 import { randomRecipe } from '../../core/recipes-gen';
+import { portionText } from '../../core/meals/portion';
 import { saveMeal } from '../../core/meals/estimate';
 import { awardForMeal } from '../../core/xp/xp';
 
@@ -61,7 +62,7 @@ export class PlanComponent implements OnInit {
     this.overrides.update(o => ({ ...o, [s.slot]: r }));
   }
   async logMeal(r: Recipe) {
-    await saveMeal(this.deps, r.title, null, { recipeId: r.id });
+    await saveMeal(this.deps, portionText(r.title), null, { recipeId: r.id });
     await awardForMeal(this.deps);
     this.logged.set(r.title);
   }
