@@ -172,35 +172,54 @@ type Stage = 'idle' | 'proposal' | 'failed' | 'manual' | 'scan' | 'product' | 'p
             <h2>{{ d.label }}@if (d.meals.length) { <small class="day-sum">{{ sum(d.meals) }}</small> }</h2>
             <div cdkDropList class="day-list" [cdkDropListData]="d.key" [cdkDropListSortingDisabled]="true" (cdkDropListDropped)="onDrop($event)">
               @for (m of d.meals; track m.id) {
-                <div cdkDrag [cdkDragData]="m" class="meal-row">
-                  <span cdkDragHandle class="grip" aria-label="Glisser vers un autre jour" role="img">⠿</span>
-                  <button type="button" class="meal-item" (click)="toggle(m.id)">
-                    {{ m.text }}
-                    @if (open() === m.id) {
-                      <small class="detail">{{ detail(m) }}</small>
-                    }
-                  </button>
-                </div>
-                @if (open() === m.id) {
-                  @if (observing()) {
-                    <div class="meal-edit">
-                      <div class="chips" role="group" aria-label="Humeur de ce repas">
-                        @for (x of moods; track x) {
-                          <button type="button" class="edit-mood" [attr.data-mood]="x" [attr.aria-pressed]="editMood() === x" (click)="editMood.set(editMood() === x ? null : x)">{{ x }}</button>
+                <div cdkDrag [cdkDragData]="m" class="meal-card" [class.open]="open() === m.id">
+                  <div class="meal-row">
+                    <span cdkDragHandle class="grip" aria-label="Glisser vers un autre jour" role="img">⠿</span>
+                    <button type="button" class="meal-item" [attr.aria-expanded]="open() === m.id" (click)="toggle(m.id)">
+                      <span class="meal-text">{{ m.text }}</span>
+                      <span class="meal-chips">
+                        @if (m.kcalMin === null) { <span class="chip none">sans chiffres</span> }
+                        @else {
+                          <span class="chip kcal">{{ m.kcalMin === m.kcalMax ? m.kcalMin : m.kcalMin + ' – ' + m.kcalMax }} kcal</span>
+                          @if (m.macros) {
+                            <span class="chip carbs" title="Glucides">Gluc. {{ m.macros.carbs }} g</span>
+                            <span class="chip prot" title="Protéines">Prot. {{ m.macros.protein }} g</span>
+                            <span class="chip fat" title="Lipides">Lip. {{ m.macros.fat }} g</span>
+                          }
                         }
+                        @if (m.late) { <span class="chip late">ajouté après coup</span> }
+                      </span>
+                    </button>
+                  </div>
+                  @if (open() === m.id) {
+                    <div class="meal-panel">
+                      <p class="detail">{{ detail(m) }}</p>
+                      @if (observing()) {
+                        <div class="meal-edit">
+                          <p class="panel-label">Humeur</p>
+                          <div class="chips" role="group" aria-label="Humeur de ce repas">
+                            @for (x of moods; track x) {
+                              <button type="button" class="edit-mood" [attr.data-mood]="x" [attr.aria-pressed]="editMood() === x" (click)="editMood.set(editMood() === x ? null : x)">{{ x }}</button>
+                            }
+                          </div>
+                          <p class="panel-label">Contexte</p>
+                          <input id="edit-context" aria-label="Contexte de ce repas" type="text" maxlength="140" placeholder="Où, avec qui, comment tu te sentais…" [value]="editContext()" (input)="editContext.set($any($event.target).value)" />
+                          <button id="save-edit" type="button" (click)="saveEdit(m)">Enregistrer</button>
+                        </div>
+                      }
+                      <p class="panel-label">Actions</p>
+                      <div class="panel-actions">
+                        <select id="move-day" aria-label="Déplacer vers un autre jour" (change)="moveTo(m, $any($event.target).value)">
+                          <option value="">Déplacer vers…</option>
+                          @for (o of days(); track o.key) { @if (o.key !== m.dayKey) { <option [value]="o.key">{{ o.label }}</option> } }
+                        </select>
+                        @if (m.kcalMin !== null) { <button type="button" class="re-estimate-again" (click)="reEstimate(m)">↻ Estimer à nouveau</button> }
+                        <button type="button" class="delete-meal" (click)="remove(m.id)">Supprimer</button>
                       </div>
-                      <input id="edit-context" aria-label="Contexte de ce repas" type="text" maxlength="140" [value]="editContext()" (input)="editContext.set($any($event.target).value)" />
-                      <button id="save-edit" type="button" (click)="saveEdit(m)">Enregistrer</button>
+                      @if (reFail() === m.id && m.kcalMin !== null) { <p class="note re-hint" role="status">{{ reHint() }}</p> }
                     </div>
                   }
-                  <select id="move-day" aria-label="Déplacer vers un autre jour" (change)="moveTo(m, $any($event.target).value)">
-                    <option value="">Déplacer vers…</option>
-                    @for (o of days(); track o.key) { @if (o.key !== m.dayKey) { <option [value]="o.key">{{ o.label }}</option> } }
-                  </select>
-                  @if (m.kcalMin !== null) { <button type="button" class="re-estimate-again" (click)="reEstimate(m)">Estimer à nouveau</button> }
-                  @if (reFail() === m.id && m.kcalMin !== null) { <p class="note re-hint" role="status">{{ reHint() }}</p> }
-                  <button type="button" class="delete-meal" (click)="remove(m.id)">Supprimer</button>
-                }
+                </div>
               }
               @if (!d.meals.length) { <p class="note empty-day">Rien de noté</p> }
             </div>
