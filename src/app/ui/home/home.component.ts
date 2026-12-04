@@ -3,7 +3,9 @@ import { Router } from '@angular/router';
 import { dayKey } from '../../core/dates';
 import { handOffPhoto } from '../../core/meals/handoff';
 import { DAILY_CAP, XP_RULES, levelFor, questsDone, totalXp } from '../../core/xp/xp';
-import { MOODS, Mood } from '../../core/types';
+import { MOODS, Meal, Mood, Targets } from '../../core/types';
+import { DEFAULT_TARGETS } from '../../core/meals/totals';
+import { DayTotalsComponent } from '../totals/day-totals.component';
 import { observationState, OBSERVATION_DAYS } from '../../core/observation/period';
 import { DEPS } from '../../core/deps';
 import { SyncError, SyncErrorKind, syncNow } from '../../core/sync/gist';
@@ -22,6 +24,7 @@ const SYNC_TEXT: Record<SyncErrorKind, string> = {
 
 @Component({
   selector: 'app-home',
+  imports: [DayTotalsComponent],
   template: `
     <main class="screen home">
       <header class="brand">
@@ -47,6 +50,7 @@ const SYNC_TEXT: Record<SyncErrorKind, string> = {
           }
         </div>
         @if (checkMsg()) { <p id="checkin-msg" role="status" class="note">{{ checkMsg() }}</p> }
+        @if (todayRaw().length) { <app-day-totals [meals]="todayRaw()" [targets]="targets()" /> }
         @if (todaySets()) { <p id="today-sets">Séance : {{ todaySets() }} série{{ todaySets() > 1 ? 's' : '' }} notée{{ todaySets() > 1 ? 's' : '' }}</p> }
       </section>
 
@@ -154,6 +158,8 @@ export class HomeComponent implements OnInit {
   obsDay = signal(0);
   todayMeals = signal<string[]>([]);
   todaySets = signal(0);
+  todayRaw = signal<Meal[]>([]);
+  targets = signal<Targets>(DEFAULT_TARGETS);
   moods = MOODS;
   rules = XP_RULES;
   cap = DAILY_CAP;
@@ -168,6 +174,7 @@ export class HomeComponent implements OnInit {
     const today = dayKey(this.deps.now());
     const settings = await this.deps.db.getSettings();
     this.showXp.set(settings.showXp);
+    this.targets.set(settings.targets ?? DEFAULT_TARGETS);
     this.xp.set(totalXp(await this.deps.db.listXp('0000-01-01', '9999-12-31')));
     this.level.set(levelFor(this.xp()));
     const dk = dayKey(this.deps.now());
@@ -175,6 +182,7 @@ export class HomeComponent implements OnInit {
     const o = observationState(settings, this.deps.now());
     this.obsDay.set(o.state === 'active' ? o.day : 0);
     const ms = await this.deps.db.listMeals(today, today);
+    this.todayRaw.set(ms);
     this.todayMeals.set(ms.sort((a, b) => (a.eatenAt ?? a.createdAt).localeCompare(b.eatenAt ?? b.createdAt)).map(m => m.text));
     this.todaySets.set((await this.deps.db.listSets(today, today)).length);
     const cs = (await this.deps.db.listCheckins(today, today)).sort((a, b) => a.createdAt.localeCompare(b.createdAt));

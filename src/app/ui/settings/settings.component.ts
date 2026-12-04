@@ -1,3 +1,5 @@
+import { DEFAULT_TARGETS, parseTargets } from '../../core/meals/totals';
+import { Targets } from '../../core/types';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { DEPS } from '../../core/deps';
 import { AiError, AiErrorKind, MODEL_LIGHT } from '../../core/ai/client';
@@ -105,6 +107,21 @@ const VOICE_OPTIONS: { id: VoiceId; label: string }[] = [
         </select>
       </section>
 
+      <section id="targets">
+        <h2>Fourchettes de repères</h2>
+        <p class="note">Des repères par jour affichés avec le total estimé : ils guident, ils ne sont pas des règles. Modifie-les quand tu veux (idéalement avec un diététicien).</p>
+        @for (t of targetRows; track t.key) {
+          <div class="target-row">
+            <span>{{ t.label }} ({{ t.unit }})</span>
+            <input [id]="'t-' + t.key + '-min'" type="text" inputmode="numeric" [attr.aria-label]="t.label + ' minimum'" [value]="tf()[t.key].min" (input)="setT(t.key, 'min', $any($event.target).value)" />
+            <span>à</span>
+            <input [id]="'t-' + t.key + '-max'" type="text" inputmode="numeric" [attr.aria-label]="t.label + ' maximum'" [value]="tf()[t.key].max" (input)="setT(t.key, 'max', $any($event.target).value)" />
+          </div>
+        }
+        <button id="save-targets" type="button" (click)="saveTargets()">Enregistrer les repères</button>
+        @if (targetsMsg()) { <p id="targets-msg" role="status">{{ targetsMsg() }}</p> }
+      </section>
+
       <section>
         <h2>XP</h2>
         <label><input id="show-xp" type="checkbox" aria-label="Afficher l'XP (accueil et écran Muscu)" [checked]="showXp()" (change)="setShowXp($any($event.target).checked)" /> Afficher l'XP (accueil et écran Muscu)</label>
@@ -138,6 +155,20 @@ export class SettingsComponent implements OnInit {
   memory = signal<string | null>(null);
   reminderTime = signal('');
   showXp = signal(true);
+  targetRows = [
+    { key: 'kcal', label: 'Énergie', unit: 'kcal' }, { key: 'carbs', label: 'Glucides', unit: 'g' },
+    { key: 'protein', label: 'Protéines', unit: 'g' }, { key: 'fat', label: 'Lipides', unit: 'g' },
+  ] as const;
+  tf = signal<Record<'kcal' | 'carbs' | 'protein' | 'fat', { min: string; max: string }>>(this.toFields(DEFAULT_TARGETS));
+  targetsMsg = signal('');
+  private toFields(t: Targets) { const f = (r: { min: number; max: number }) => ({ min: String(r.min), max: String(r.max) }); return { kcal: f(t.kcal), carbs: f(t.carbs), protein: f(t.protein), fat: f(t.fat) }; }
+  setT(k: 'kcal' | 'carbs' | 'protein' | 'fat', side: 'min' | 'max', v: string) { this.tf.update(f => ({ ...f, [k]: { ...f[k], [side]: v } })); }
+  async saveTargets() {
+    const t = parseTargets(this.tf());
+    if (!t) { this.targetsMsg.set('Entre des nombres entiers, avec un minimum inférieur ou égal au maximum.'); return; }
+    await this.deps.db.saveSettings({ targets: t });
+    this.targetsMsg.set('Repères enregistrés.');
+  }
   syncTokenInput = signal('');
   syncTokenSaved = signal(false);
   syncPass = signal('');
@@ -154,6 +185,7 @@ export class SettingsComponent implements OnInit {
     const s = await this.deps.db.getSettings();
     this.voice.set(s.voice);
     this.showXp.set(s.showXp);
+    this.tf.set(this.toFields(s.targets ?? DEFAULT_TARGETS));
     this.reminderTime.set(s.reminderTime ?? '');
     this.memory.set((await this.deps.db.getMemory())?.summary ?? null);
     this.maskedKey.set(s.apiKey ? s.apiKey.slice(-4) : null);

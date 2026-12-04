@@ -127,7 +127,7 @@ describe('HomeComponent', () => {
       expect(root.querySelector('a, button')!.id).toBe('help-tonight');
       expect(root.querySelector('#today')!.textContent).not.toMatch(/kcal|objectif|manque|trop/i);
     });
-    it("montre les repas et séries du jour et le jour d'observation, sans aucun chiffre calorique", async () => {
+    it("montre les repas et séries du jour et le jour d'observation, avec le total estimé du jour", async () => {
       const { root } = await mount(async d => {
         await d.db.addMeal({ id: 'a', dayKey: '2026-12-01', createdAt: '2026-12-01T12:00:00.000Z', text: 'riz', kcalMin: 400, kcalMax: 500 });
         await d.db.addMeal({ id: 'b', dayKey: '2026-12-01', createdAt: '2026-12-01T13:00:00.000Z', text: 'pomme', kcalMin: null, kcalMax: null });
@@ -138,7 +138,8 @@ describe('HomeComponent', () => {
       expect(root.querySelector('#today')!.textContent).toContain('riz');
       expect(root.querySelector('#today-sets')!.textContent).toContain('1 série');
       expect(root.querySelector('#today-obs')!.textContent).toContain('jour 1 sur 14');
-      expect(root.querySelector('#today')!.textContent).not.toMatch(/kcal/);
+      expect(root.querySelector('#today .day-totals [data-key="kcal"]')!.textContent).toContain('400 – 500 kcal');
+      expect(root.querySelector('#today')!.textContent).toContain('1 repas sans chiffres ne sont pas comptés'.replace('1 repas sans chiffres ne sont','1 repas sans chiffres ne sont'));
     });
     it("le niveau et l'XP sont sur l'accueil, avec ce qui en fait gagner ; l'interrupteur de Réglages les masque", async () => {
       const { root } = await mount(async d => {

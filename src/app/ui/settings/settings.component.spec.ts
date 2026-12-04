@@ -246,4 +246,16 @@ describe('SettingsComponent regroupement', () => {
     box.click(); await flush();
     expect((await deps.db.getSettings()).syncAuto).toBe(true);
   });
+
+  it('les fourchettes de repères se modifient, se valident et se retiennent', async () => {
+    const { deps, root, flush } = await setup();
+    expect(root.querySelector<HTMLInputElement>('#t-kcal-min')!.value).toBe('2000');
+    type(root.querySelector<HTMLInputElement>('#t-carbs-max')!, '230');
+    root.querySelector<HTMLElement>('#save-targets')!.click(); await flush();
+    expect((await deps.db.getSettings()).targets!.carbs).toEqual({ min: 200, max: 230 });
+    type(root.querySelector<HTMLInputElement>('#t-carbs-min')!, '300');
+    root.querySelector<HTMLElement>('#save-targets')!.click(); await flush();
+    expect(root.querySelector('#targets-msg')!.textContent).toContain('minimum');
+    expect((await deps.db.getSettings()).targets!.carbs.min).toBe(200);
+  });
 });

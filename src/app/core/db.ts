@@ -35,6 +35,9 @@ const DEFAULTS: Settings = { apiKey: null, reminderTime: null, voice: 'batman', 
 
 const isStr = (v: unknown): v is string => typeof v === 'string' && v.length > 0;
 const isKcal = (v: unknown) => v === null || (Number.isInteger(v) && (v as number) > 0);
+const isGram = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 2000;
+const isMacros = (v: unknown) => isObj(v) && isGram(v.protein) && isGram(v.carbs) && isGram(v.fat);
+export const isTargets = (v: unknown): boolean => isObj(v) && ['kcal', 'carbs', 'protein', 'fat'].every(k => isObj(v[k]) && Number.isFinite(v[k].min) && Number.isFinite(v[k].max) && v[k].min >= 0 && v[k].max >= v[k].min && v[k].max <= 10000);
 const isDay = (v: unknown) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
 const isObj = (v: unknown): v is any => typeof v === 'object' && v !== null;
 
@@ -56,7 +59,8 @@ export function validateBackup(b: any): asserts b is Backup {
       || (m.context !== undefined && !(typeof m.context === 'string' && m.context.length <= 140))
       || (m.eatenAt !== undefined && !(typeof m.eatenAt === 'string' && !Number.isNaN(Date.parse(m.eatenAt))))
       || (m.recipeId !== undefined && !isFavoriteId(m.recipeId))
-      || (m.late !== undefined && typeof m.late !== 'boolean')) bad();
+      || (m.late !== undefined && typeof m.late !== 'boolean')
+      || (m.macros !== undefined && !isMacros(m.macros))) bad();
   }
   const opt = (v: unknown) => v === undefined ? [] : Array.isArray(v) ? v : bad() as never;
   for (const s of opt(b.sets)) {
@@ -77,6 +81,7 @@ export function validateBackup(b: any): asserts b is Backup {
   for (const k of ['observationStart', 'observationEnd'] as const) {
     if (b[k] !== undefined && b[k] !== null && !(isDay(b[k]) && !Number.isNaN(Date.parse(b[k])))) bad();
   }
+  if (b.targets !== undefined && !isTargets(b.targets)) bad();
   for (const f of opt(b.favorites)) if (!isFavoriteId(f)) bad();
   if (b.favorites !== undefined && b.favorites.length > 500) bad();
   for (const d of opt(b.deleted)) if (!isStr(d)) bad();
@@ -196,6 +201,7 @@ export async function openAppDb(name = 'compagnon'): Promise<AppDb> {
         observationStart: s.observationStart,
         observationEnd: s.observationEnd,
         deleted: s.syncDeleted ?? [],
+        ...(s.targets ? { targets: s.targets } : {}),
       };
     },
     async importAll(b) {
@@ -221,7 +227,7 @@ export async function openAppDb(name = 'compagnon'): Promise<AppDb> {
       for (const w of b.wins ?? []) await tx.objectStore('wins').put(w);
       if (b.memory) await tx.objectStore('memory').put(b.memory, 'main');
       const cur = { ...DEFAULTS, ...((await tx.objectStore('settings').get('main')) ?? {}) };
-      await tx.objectStore('settings').put({ ...cur, reminderTime: b.reminderTime, voice: b.voice, ...(b.favorites !== undefined ? { favorites: b.favorites } : {}), ...(b.observationStart !== undefined ? { observationStart: b.observationStart } : {}), ...(b.observationEnd !== undefined ? { observationEnd: b.observationEnd } : {}), ...(b.deleted !== undefined ? { syncDeleted: b.deleted } : {}) }, 'main');
+      await tx.objectStore('settings').put({ ...cur, reminderTime: b.reminderTime, voice: b.voice, ...(b.favorites !== undefined ? { favorites: b.favorites } : {}), ...(b.observationStart !== undefined ? { observationStart: b.observationStart } : {}), ...(b.observationEnd !== undefined ? { observationEnd: b.observationEnd } : {}), ...(b.deleted !== undefined ? { syncDeleted: b.deleted } : {}), ...(b.targets !== undefined ? { targets: b.targets } : {}) }, 'main');
       await tx.done;
     },
   };

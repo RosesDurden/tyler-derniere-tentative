@@ -5,7 +5,7 @@ import { planFor, PlanSlot, SlotId } from '../../core/plan';
 import { Recipe } from '../../core/recipes';
 import { randomRecipe } from '../../core/recipes-gen';
 import { portionText } from '../../core/meals/portion';
-import { saveMeal } from '../../core/meals/estimate';
+import { estimateAndStore, saveMeal } from '../../core/meals/estimate';
 import { awardForMeal } from '../../core/xp/xp';
 
 @Component({
@@ -62,9 +62,10 @@ export class PlanComponent implements OnInit {
     this.overrides.update(o => ({ ...o, [s.slot]: r }));
   }
   async logMeal(r: Recipe) {
-    await saveMeal(this.deps, portionText(r.title), null, { recipeId: r.id });
+    const meal = await saveMeal(this.deps, portionText(r.title), null, { recipeId: r.id });
     await awardForMeal(this.deps);
     this.logged.set(r.title);
+    void estimateAndStore(this.deps, meal);
   }
   isFav(id: string) { return this.favorites().includes(id); }
   async toggleFav(id: string) {

@@ -59,7 +59,8 @@ describe('MealsComponent', () => {
     expect((await deps.db.listMeals('2026-12-01', '2026-12-01')).length).toBe(1);
     const list = root.querySelector('#meal-list')!;
     expect(list.textContent).toContain('2 œufs, du pain, un yaourt');
-    expect(list.textContent).not.toMatch(/\d{3}/);
+    expect(list.textContent).toContain('≈ 300 – 400 kcal'); // total estimé du jour
+    expect(root.querySelector('#today-totals [data-key="kcal"]')!.textContent).toContain('300 – 400 kcal');
     await click('.meal-item');
     expect(root.querySelector('#meal-list')!.textContent).toContain('300');
   });
@@ -419,7 +420,7 @@ describe('MealsComponent', () => {
     }
     it("affiche 7 jours, chacun avec ses repas, aujourd'hui d'abord", async () => {
       const { root, dayText } = await setupDays();
-      const heads = [...root.querySelectorAll('.day h2')].map(h => h.textContent!.trim());
+      const heads = [...root.querySelectorAll('.day h2')].map(h => h.childNodes[0].textContent!.trim());
       expect(heads.length).toBe(7);
       expect(heads.slice(0, 3)).toEqual(["Aujourd'hui", 'Hier', 'dimanche 29 novembre']);
       expect(dayText('2026-12-01')).toContain('riz du jour');

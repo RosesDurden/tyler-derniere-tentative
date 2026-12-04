@@ -4,7 +4,7 @@ import { addDaysKey, dayKey, startOfWeekKey } from '../../core/dates';
 import { DAY_NAMES, WeekState, buildWeek, cellKey, dayType } from '../../core/week/schedule';
 import { loadWeek, saveWeek } from '../../core/week/store';
 import { portionText } from '../../core/meals/portion';
-import { saveMeal } from '../../core/meals/estimate';
+import { estimateAndStore, saveMeal } from '../../core/meals/estimate';
 import { awardForMeal } from '../../core/xp/xp';
 import { Recipe } from '../../core/recipes';
 
@@ -109,5 +109,6 @@ export class SemaineComponent implements OnInit {
       await this.deps.db.addMeal(meal);
     }
     this.commit({ ...st, eaten: { ...st.eaten, [key]: meal.id } });
+    void estimateAndStore(this.deps, meal);
   }
 }

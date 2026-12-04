@@ -134,5 +134,9 @@ L'écran Repas montre les 7 derniers jours (aujourd'hui d'abord, puis « Hier »
 
 ## Semaine à venir
 
-Écran `#/semaine-a-venir` : on coche, jour par jour, télétravail et salle ; le déroulé des repas (horaires indicatifs) s'adapte. Chaque repas reçoit une idée végétarienne, sans œuf ni poisson, les repas principaux étant de vrais repas (protéines + féculents) ; « Changer » propose un autre plat, la coche « j'ai mangé ce plat » note une portion (XP le jour même, après coup pour un jour passé). Aucun chiffre de calories ni de poids dans l'appli. Les réglages de la semaine restent sur l'appareil (localStorage).
+Écran `#/semaine-a-venir` : on coche, jour par jour, télétravail et salle ; le déroulé des repas (horaires indicatifs) s'adapte. Chaque repas reçoit une idée végétarienne, sans œuf ni poisson, les repas principaux étant de vrais repas (protéines + féculents) ; « Changer » propose un autre plat, la coche « j'ai mangé ce plat » note une portion (XP le jour même, après coup pour un jour passé). Les réglages de la semaine restent sur l'appareil (localStorage).
 Sur l'accueil, les quêtes d'XP déjà accomplies aujourd'hui sont barrées.
+
+## Repères par jour et total estimé
+
+Réglages → « Fourchettes de repères » : énergie (2000–2300 kcal par défaut), glucides (200–220 g), protéines (100–130 g), lipides (70–90 g), modifiables. Chaque estimation de repas renvoie maintenant aussi des macros ; l'accueil et l'écran Repas affichent le total estimé du jour face à ces repères (ton neutre : « en dessous / dans / au-dessus du repère », sans alerte, sans compensation). Les repas issus d'une recette sont estimés automatiquement (une portion, avec ses quantités) ; sinon ils restent dans « À estimer ». Les repères et les macros font partie de la sauvegarde et de la synchronisation. Le poids n'est pas suivi.

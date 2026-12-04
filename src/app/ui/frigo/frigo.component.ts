@@ -3,7 +3,7 @@ import { DEPS } from '../../core/deps';
 import { fileToJpegBase64 } from '../../core/meals/photo';
 import { Idea, identifyPantry, loadPantry, mergeNames, savePantry, suggestIdeas } from '../../core/pantry';
 import { portionText } from '../../core/meals/portion';
-import { saveMeal } from '../../core/meals/estimate';
+import { estimateAndStore, saveMeal } from '../../core/meals/estimate';
 import { awardForMeal } from '../../core/xp/xp';
 import { failText } from '../meals/meals.component';
 
@@ -102,8 +102,9 @@ export class FrigoComponent implements OnInit {
   }
 
   async log(i: Idea) {
-    await saveMeal(this.deps, portionText(i.title), null, {});
+    const meal = await saveMeal(this.deps, portionText(i.title), null, {});
     await awardForMeal(this.deps);
     this.logged.set(i.title);
+    void estimateAndStore(this.deps, meal);
   }
 }

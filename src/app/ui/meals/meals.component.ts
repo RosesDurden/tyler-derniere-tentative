@@ -1,7 +1,10 @@
+import { DayTotalsComponent } from '../totals/day-totals.component';
+import { DEFAULT_TARGETS, dayTotals } from '../../core/meals/totals';
+import { Targets } from '../../core/types';
 import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList, CdkDropListGroup } from '@angular/cdk/drag-drop';
 import { Component, OnDestroy, OnInit, computed, inject, signal, viewChild, ElementRef } from '@angular/core';
 import { DEPS } from '../../core/deps';
-import { estimateMeal, saveMeal, parseManualKcal, MealEstimate } from '../../core/meals/estimate';
+import { describeForEstimate, estimateMeal, saveMeal, parseManualKcal, MealEstimate } from '../../core/meals/estimate';
 import { awardForMeal } from '../../core/xp/xp';
 import { FoodItem, clampQty, fileToJpegBase64, foodsToText, identifyFoods } from '../../core/meals/photo';
 import { isBarcode, kcalForGrams, lookupBarcode, Product } from '../../core/meals/barcode';
@@ -34,7 +37,7 @@ type Stage = 'idle' | 'proposal' | 'failed' | 'manual' | 'scan' | 'product' | 'p
 
 @Component({
   selector: 'app-meals',
-  imports: [CdkDropListGroup, CdkDropList, CdkDrag, CdkDragHandle],
+  imports: [DayTotalsComponent, CdkDropListGroup, CdkDropList, CdkDrag, CdkDragHandle],
   template: `
     <main class="screen meals">
       <a href="#/">← Accueil</a>
@@ -160,11 +163,12 @@ type Stage = 'idle' | 'proposal' | 'failed' | 'manual' | 'scan' | 'product' | 'p
         </section>
       }
 
+      @if (todayMeals().length) { <app-day-totals id="today-totals" [meals]="todayMeals()" [targets]="targets()" /> }
       <section id="meal-list" cdkDropListGroup>
         <p class="note">Glisse un repas par sa poignée vers un autre jour, ou utilise « Déplacer vers… ».</p>
         @for (d of days(); track d.key) {
           <section class="day" [attr.data-day]="d.key">
-            <h2>{{ d.label }}</h2>
+            <h2>{{ d.label }}@if (d.meals.length) { <small class="day-sum">{{ sum(d.meals) }}</small> }</h2>
             <div cdkDropList class="day-list" [cdkDropListData]="d.key" [cdkDropListSortingDisabled]="true" (cdkDropListDropped)="onDrop($event)">
               @for (m of d.meals; track m.id) {
                 <div cdkDrag [cdkDragData]="m" class="meal-row">
@@ -248,7 +252,9 @@ export class MealsComponent implements OnInit, OnDestroy {
   editContext = signal('');
 
   async ngOnInit() {
-    this.observing.set(observationState(await this.deps.db.getSettings(), this.deps.now()).state === 'active');
+    const st = await this.deps.db.getSettings();
+    this.targets.set(st.targets ?? DEFAULT_TARGETS);
+    this.observing.set(observationState(st, this.deps.now()).state === 'active');
     await this.refresh();
     const handed = takePhoto(); // photo prise depuis l'accueil
     if (handed) await this.analyse(handed);
@@ -256,6 +262,9 @@ export class MealsComponent implements OnInit, OnDestroy {
 
   /** « HH:MM » → date. Après minuit mais avant 4 h, une heure du soir veut dire la veille. */
   yesterday = signal(false);
+  targets = signal<Targets>(DEFAULT_TARGETS);
+  todayMeals = computed(() => this.days().find(d => d.key === this.today())?.meals ?? []);
+  sum(ms: Meal[]) { const t = dayTotals(ms); return t.counted ? `≈ ${t.kcal.min === t.kcal.max ? t.kcal.min : t.kcal.min + ' – ' + t.kcal.max} kcal` : ''; }
   pending = signal<Meal[]>([]);
   today = computed(() => dayKey(this.deps.now()));
   reBusy = signal<string | null>(null);
@@ -265,9 +274,9 @@ export class MealsComponent implements OnInit, OnDestroy {
   /** Relance l'estimation d'un repas déjà noté ; en cas d'échec, message calme et saisie à la main possible. */
   async reEstimate(m: Meal) {
     this.reBusy.set(m.id); this.reFail.set(null);
-    const r = await estimateMeal(this.deps, m.text);
+    const r = await estimateMeal(this.deps, describeForEstimate(m));
     this.reBusy.set(null);
-    if (r.ok) { await this.deps.db.updateMeal({ ...m, kcalMin: r.estimate.kcalMin, kcalMax: r.estimate.kcalMax }); await this.refresh(); return; }
+    if (r.ok) { await this.deps.db.updateMeal({ ...m, kcalMin: r.estimate.kcalMin, kcalMax: r.estimate.kcalMax, ...(r.estimate.macros ? { macros: r.estimate.macros } : {}) }); await this.refresh(); return; }
     this.reHint.set(failText(r));
     this.reManual.set(''); this.reFail.set(m.id);
   }
@@ -359,7 +368,7 @@ export class MealsComponent implements OnInit, OnDestroy {
     const at = (m: Meal) => m.eatenAt ?? m.createdAt;
     // Les repas sans heure fiable (ajoutés après coup) viennent après les autres.
     this.days.set(refs.map(r => ({ ...r, meals: all.filter(m => m.dayKey === r.key).sort((a, b) => Number(!!a.late) - Number(!!b.late) || at(a).localeCompare(at(b))) })));
-    this.pending.set(all.filter(m => m.kcalMin === null && !m.recipeId).sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
+    this.pending.set(all.filter(m => m.kcalMin === null).sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
   }
 
   /** Si le texte change, la proposition ne le décrit plus : on repart de zéro. */

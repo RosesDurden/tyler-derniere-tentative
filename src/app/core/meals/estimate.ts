@@ -1,14 +1,16 @@
 import { Deps } from '../deps';
 import { AiError, AiErrorKind, MODEL_LIGHT } from '../ai/client';
-import { Meal, MOODS } from '../types';
+import { Macros, Meal, MOODS } from '../types';
+import { findRecipe } from '../recipes-gen';
+import { forPortions } from '../recipes';
 import { dayKey } from '../dates';
 
-export interface MealEstimate { kcalMin: number; kcalMax: number }
+export interface MealEstimate { kcalMin: number; kcalMax: number; macros?: Macros }
 export type EstimateResult = { ok: true; estimate: MealEstimate } | { ok: false; reason: AiErrorKind | 'invalid'; status?: number; detail?: string };
 
 const SYSTEM =
-  'Estime les calories d\'un repas décrit en français. Réponds UNIQUEMENT par un JSON de la forme ' +
-  '{"kcalMin":<entier>,"kcalMax":<entier>} (fourchette réaliste), sans aucun commentaire ni jugement.';
+  'Estime les calories et les macronutriments d\'un repas décrit en français. Réponds UNIQUEMENT par un JSON de la forme ' +
+  '{"kcalMin":<entier>,"kcalMax":<entier>,"proteines":<grammes>,"glucides":<grammes>,"lipides":<grammes>} (fourchette réaliste pour les calories, valeur centrale en grammes), sans aucun commentaire ni jugement.';
 
 const num = (v: unknown) => {
   if (typeof v === 'number') return Math.round(v);
@@ -25,7 +27,11 @@ export function parseEstimate(raw: string): MealEstimate | null {
     try {
       const o = JSON.parse(m[0]);
       const r = valid(num(o?.kcalMin ?? o?.kcal_min ?? o?.min), num(o?.kcalMax ?? o?.kcal_max ?? o?.max));
-      if (r) return r;
+      if (r) {
+        const protein = num(o?.proteines ?? o?.protein), carbs = num(o?.glucides ?? o?.carbs), fat = num(o?.lipides ?? o?.fat);
+        const ok = (n: number) => Number.isFinite(n) && n >= 0 && n <= 1500;
+        return ok(protein) && ok(carbs) && ok(fat) ? { ...r, macros: { protein, carbs, fat } } : r;
+      }
     } catch { /* on essaie la phrase */ }
   }
   const t = raw.match(/(\d[\d\s\u00a0\u202f.,]*)\s*(?:-|–|—|à|a|et|to)\s*(\d[\d\s\u00a0\u202f.,]*?)\s*kcal/i);
@@ -69,6 +75,7 @@ export async function saveMeal(deps: Deps, text: string, kcal: MealEstimate | nu
     id: deps.newId(), dayKey: when.dayKey, createdAt: when.createdAt, text: text.trim(),
     kcalMin: kcal?.kcalMin ?? null, kcalMax: kcal?.kcalMax ?? null,
   };
+  if (kcal?.macros) meal.macros = kcal.macros;
   if (when.eatenAt) meal.eatenAt = when.eatenAt;
   if (extras.recipeId) meal.recipeId = extras.recipeId;
   if (extras.mood && (MOODS as readonly string[]).includes(extras.mood)) meal.mood = extras.mood;
@@ -76,4 +83,20 @@ export async function saveMeal(deps: Deps, text: string, kcal: MealEstimate | nu
   if (ctx) meal.context = ctx;
   await deps.db.addMeal(meal);
   return meal;
+}
+
+/** Ce qu'on envoie à l'estimation : pour un repas issu d'une recette, la portion avec ses quantités. */
+export function describeForEstimate(m: Meal): string {
+  const r = m.recipeId ? findRecipe(m.recipeId) : null;
+  return r ? `${r.title}, 1 portion : ${forPortions(r, 1).ingredients.join(', ')}` : m.text;
+}
+
+/** Estime un repas déjà noté et enregistre le résultat ; silencieux en cas d'échec (le repas reste dans « À estimer »). */
+export async function estimateAndStore(deps: Deps, m: Meal): Promise<boolean> {
+  try {
+    const r = await estimateMeal(deps, describeForEstimate(m));
+    if (!r.ok) return false;
+    await deps.db.updateMeal({ ...m, kcalMin: r.estimate.kcalMin, kcalMax: r.estimate.kcalMax, ...(r.estimate.macros ? { macros: r.estimate.macros } : {}) });
+    return true;
+  } catch { return false; }
 }

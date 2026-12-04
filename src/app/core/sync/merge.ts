@@ -15,6 +15,7 @@ const byId = <T extends { id: string }>(local: T[], remote: T[], gone: Set<strin
 const meal = (l: Meal, r: Meal): Meal => ({
   ...l,
   ...(l.kcalMin === null && r.kcalMin !== null ? { kcalMin: r.kcalMin, kcalMax: r.kcalMax } : {}),
+  ...(l.macros === undefined && r.macros !== undefined ? { macros: r.macros } : {}),
   ...(l.mood === undefined && r.mood !== undefined ? { mood: r.mood } : {}),
   ...(l.context === undefined && r.context !== undefined ? { context: r.context } : {}),
 });
@@ -42,5 +43,6 @@ export function mergeBackups(local: Backup, remote: Backup, now: Date): Backup {
     observationStart: local.observationStart ?? remote.observationStart ?? null,
     observationEnd: local.observationStart ? (local.observationEnd ?? null) : (remote.observationEnd ?? null),
     deleted,
+    ...((local.targets ?? remote.targets) ? { targets: (local.targets ?? remote.targets)! } : {}),
   };
 }
