@@ -24,24 +24,29 @@ const TYPE_LABEL = { teletravail: 'Télétravail', bureau: 'Bureau', libre: 'Jou
       @for (d of table(); track d.dow) {
         <section class="week-day" [attr.data-day]="d.dow">
           <h2>{{ d.name }} <small>{{ d.date }} · {{ d.type }}</small></h2>
-          <div class="chips">
-            <label><input type="checkbox" class="tw" [checked]="d.prefs.telework" (change)="toggle(d.dow, 'telework')" /> Télétravail</label>
-            <label><input type="checkbox" class="gym" [checked]="d.prefs.gym" (change)="toggle(d.dow, 'gym')" /> Salle</label>
+          <div class="day-toggles">
+            <label class="toggle"><input type="checkbox" class="tw" [checked]="d.prefs.telework" (change)="toggle(d.dow, 'telework')" /><span>Télétravail</span></label>
+            <label class="toggle"><input type="checkbox" class="gym" [checked]="d.prefs.gym" (change)="toggle(d.dow, 'gym')" /><span>Salle</span></label>
           </div>
-          <ul class="timeline">
+          <ol class="timeline">
             @for (c of d.cells; track c.entry.id) {
               @if (c.recipe) {
                 <li class="meal-cell" [class.eaten]="!!c.eaten" [attr.data-cell]="c.entry.id">
-                  <span class="time">{{ c.entry.time }}</span> <strong>{{ c.entry.label }}</strong> :
-                  <a [href]="'#/recettes?open=' + c.recipe.id">{{ c.recipe.title }}</a>
-                  <label class="eat"><input type="checkbox" class="ate" [checked]="!!c.eaten" [disabled]="d.future" [attr.aria-label]="'J\\'ai mangé : ' + c.recipe.title" (change)="eat(d.dow, c.entry.id, c.recipe)" /> j'ai mangé ce plat</label>
-                  <button type="button" class="swap" (click)="swap(d.dow, c.entry.id)">Changer</button>
+                  <time class="time">{{ c.entry.time }}</time>
+                  <div class="cell-body">
+                    <span class="cell-label">{{ c.entry.label }}</span>
+                    <a class="dish" [href]="'#/recettes?open=' + c.recipe.id">{{ c.recipe.title }}</a>
+                    <div class="cell-actions">
+                      <label class="eat"><input type="checkbox" class="ate" [checked]="!!c.eaten" [disabled]="d.future" [attr.aria-label]="'Mangé : ' + c.recipe.title" (change)="eat(d.dow, c.entry.id, c.recipe)" /><span>J'ai mangé</span></label>
+                      <button type="button" class="swap" (click)="swap(d.dow, c.entry.id)">↻ Changer</button>
+                    </div>
+                  </div>
                 </li>
               } @else {
-                <li class="info-cell"><span class="time">{{ c.entry.time }}</span> {{ c.entry.label }}</li>
+                <li class="info-cell"><time class="time">{{ c.entry.time }}</time><span class="cell-body">{{ c.entry.label }}</span></li>
               }
             }
-          </ul>
+          </ol>
         </section>
       }
     </main>
