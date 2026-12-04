@@ -85,3 +85,19 @@ describe('macros et kcal', () => {
     expect(await backfillMacros(deps)).toBe(0);
   });
 });
+
+describe('parseEstimate : macros tolérantes', () => {
+  const kcal = '"kcalMin":600,"kcalMax":800';
+  it('clés accentuées ou anglaises', () => {
+    expect(parseEstimate(`{${kcal},"protéines":40,"glucides":60,"lipides":25}`)!.macros).toEqual({ protein: 40, carbs: 60, fat: 25 });
+    expect(parseEstimate(`{${kcal},"protein":40,"carbs":60,"fat":25}`)!.macros).toEqual({ protein: 40, carbs: 60, fat: 25 });
+  });
+  it('fourchettes « 60-80 », texte avec unité, sous-objet', () => {
+    expect(parseEstimate(`{${kcal},"macros":{"proteines":"35-45 g","glucides":{"min":50,"max":70},"lipides":"25 g"}}`)!.macros).toEqual({ protein: 40, carbs: 60, fat: 25 });
+  });
+  it('une macro absente se déduit des deux autres et des kcal', () => {
+    const e = parseEstimate(`{${kcal},"proteines":40,"glucides":60}`)!;
+    expect(e.macros).toEqual({ protein: 40, carbs: 60, fat: Math.round((700 - 240 - 160) / 9) });
+  });
+  it('rien d\'exploitable : kcal seulement', () => expect(parseEstimate(`{${kcal},"proteines":"beaucoup"}`)!.macros).toBeUndefined());
+});

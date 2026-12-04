@@ -198,6 +198,7 @@ type Stage = 'idle' | 'proposal' | 'failed' | 'manual' | 'scan' | 'product' | 'p
                     @for (o of days(); track o.key) { @if (o.key !== m.dayKey) { <option [value]="o.key">{{ o.label }}</option> } }
                   </select>
                   @if (m.kcalMin !== null) { <button type="button" class="re-estimate-again" (click)="reEstimate(m)">Estimer à nouveau</button> }
+                  @if (reFail() === m.id && m.kcalMin !== null) { <p class="note re-hint" role="status">{{ reHint() }}</p> }
                   <button type="button" class="delete-meal" (click)="remove(m.id)">Supprimer</button>
                 }
               }
@@ -277,7 +278,12 @@ export class MealsComponent implements OnInit, OnDestroy {
     this.reBusy.set(m.id); this.reFail.set(null);
     const r = await estimateMeal(this.deps, describeForEstimate(m));
     this.reBusy.set(null);
-    if (r.ok) { await this.deps.db.updateMeal({ ...m, kcalMin: r.estimate.kcalMin, kcalMax: r.estimate.kcalMax, ...(r.estimate.macros ? { macros: r.estimate.macros } : {}) }); await this.refresh(); return; }
+    if (r.ok) {
+      await this.deps.db.updateMeal({ ...m, kcalMin: r.estimate.kcalMin, kcalMax: r.estimate.kcalMax, ...(r.estimate.macros ? { macros: r.estimate.macros } : {}) });
+      await this.refresh();
+      if (!r.estimate.macros) { this.reHint.set("L'estimation n'a pas renvoyé le détail des macros : réessaie dans un instant."); this.reManual.set(''); this.reFail.set(m.id); }
+      return;
+    }
     this.reHint.set(failText(r));
     this.reManual.set(''); this.reFail.set(m.id);
   }

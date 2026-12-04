@@ -10,7 +10,7 @@ export type EstimateResult = { ok: true; estimate: MealEstimate } | { ok: false;
 
 const SYSTEM =
   'Estime les calories et les macronutriments d\'un repas décrit en français. Réponds UNIQUEMENT par un JSON de la forme ' +
-  '{"kcalMin":<entier>,"kcalMax":<entier>,"proteines":<grammes>,"glucides":<grammes>,"lipides":<grammes>} (fourchette réaliste pour les calories, valeur centrale en grammes), sans aucun commentaire ni jugement.';
+  '{"kcalMin":<entier>,"kcalMax":<entier>,"proteines":<grammes>,"glucides":<grammes>,"lipides":<grammes>} (fourchette réaliste pour les calories, valeur centrale en grammes : un nombre entier, sans unité ni fourchette, pour chacun des trois macronutriments), sans aucun commentaire ni jugement.';
 
 const num = (v: unknown) => {
   if (typeof v === 'number') return Math.round(v);
@@ -40,6 +40,33 @@ export function macrosForKcal(m: Macros, kcal: number): Macros {
   return { protein: Math.round(m.protein * k), carbs: Math.round(m.carbs * k), fat: Math.round(m.fat * k) };
 }
 
+const plain = (k: string) => k.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z]/g, '');
+/** Grammes : un nombre, « 60 », « 60-80 » (milieu) ou {min, max}. */
+function grams(v: unknown): number {
+  if (typeof v === 'number') return v;
+  if (typeof v === 'string') { const n = (v.replace(',', '.').match(/\d+(\.\d+)?/g) ?? []).map(Number); return n.length ? n.reduce((a, b) => a + b, 0) / n.length : NaN; }
+  if (v && typeof v === 'object') { const o = v as Record<string, unknown>; const lo = grams(o['min']), hi = grams(o['max']); return Number.isFinite(lo) && Number.isFinite(hi) ? (lo + hi) / 2 : NaN; }
+  return NaN;
+}
+/** Macros tolérantes : clés avec ou sans accent, en français ou en anglais, éventuellement dans un sous-objet ; une macro absente se déduit des deux autres et des kcal. */
+export function readMacros(o: unknown, kcalMid: number): Macros | null {
+  const flat: Record<string, unknown> = {};
+  const walk = (x: unknown, depth: number) => {
+    if (!x || typeof x !== 'object' || depth > 2) return;
+    for (const [k, v] of Object.entries(x as Record<string, unknown>)) { const key = plain(k); if (!(key in flat)) flat[key] = v; if (v && typeof v === 'object') walk(v, depth + 1); }
+  };
+  walk(o, 0);
+  const pick = (...names: string[]) => { for (const n of names) if (n in flat) { const g = grams(flat[n]); if (Number.isFinite(g) && g >= 0 && g <= 1500) return Math.round(g); } return NaN; };
+  let protein = pick('proteines', 'proteine', 'protein', 'proteins'), carbs = pick('glucides', 'glucide', 'carbs', 'carbohydrates', 'carbohydrate'), fat = pick('lipides', 'lipide', 'fat', 'fats', 'matieresgrasses');
+  const missing = [protein, carbs, fat].filter(n => Number.isNaN(n)).length;
+  if (missing === 1) {
+    if (Number.isNaN(fat)) fat = Math.max(0, Math.round((kcalMid - 4 * carbs - 4 * protein) / 9));
+    else if (Number.isNaN(carbs)) carbs = Math.max(0, Math.round((kcalMid - 4 * protein - 9 * fat) / 4));
+    else protein = Math.max(0, Math.round((kcalMid - 4 * carbs - 9 * fat) / 4));
+  }
+  return [protein, carbs, fat].every(Number.isFinite) ? { protein, carbs, fat } : null;
+}
+
 /** Lit le JSON demandé ; à défaut, une phrase du type « environ 1 200 à 1 600 kcal ». */
 export function parseEstimate(raw: string): MealEstimate | null {
   const m = raw.match(/\{[\s\S]*\}/);
@@ -47,11 +74,7 @@ export function parseEstimate(raw: string): MealEstimate | null {
     try {
       const o = JSON.parse(m[0]);
       const r = valid(num(o?.kcalMin ?? o?.kcal_min ?? o?.min), num(o?.kcalMax ?? o?.kcal_max ?? o?.max));
-      if (r) {
-        const protein = num(o?.proteines ?? o?.protein), carbs = num(o?.glucides ?? o?.carbs), fat = num(o?.lipides ?? o?.fat);
-        const ok = (n: number) => Number.isFinite(n) && n >= 0 && n <= 1500;
-        return ok(protein) && ok(carbs) && ok(fat) ? withKcalFromMacros({ ...r, macros: { protein, carbs, fat } }) : r;
-      }
+      if (r) { const macros = readMacros(o, (r.kcalMin + r.kcalMax) / 2); return macros ? withKcalFromMacros({ ...r, macros }) : r; }
     } catch { /* on essaie la phrase */ }
   }
   const t = raw.match(/(\d[\d\s\u00a0\u202f.,]*)\s*(?:-|–|—|à|a|et|to)\s*(\d[\d\s\u00a0\u202f.,]*?)\s*kcal/i);
