@@ -40,10 +40,12 @@ describe('HomeComponent', () => {
     expect(root.querySelector('.hero-sub')!.textContent).toContain('Je suis là');
   });
 
-  it("ne montre aucun chiffre sur l'accueil", async () => {
-    TestBed.configureTestingModule({ imports: [HomeComponent], providers: [provideRouter([]), { provide: DEPS, useValue: await makeTestDeps() }] });
+  it("ne montre aucun chiffre sur l'accueil en dehors du bloc XP (que la personne peut masquer)", async () => {
+    const deps = await makeTestDeps();
+    await deps.db.saveSettings({ showXp: false });
+    TestBed.configureTestingModule({ imports: [HomeComponent], providers: [provideRouter([]), { provide: DEPS, useValue: deps }] });
     const fixture = TestBed.createComponent(HomeComponent);
-    await fixture.whenStable();
+    await fixture.whenStable(); await new Promise(r => setTimeout(r, 40)); await fixture.whenStable();
     expect((fixture.nativeElement as HTMLElement).textContent).not.toMatch(/\d/);
   });
 
@@ -137,6 +139,17 @@ describe('HomeComponent', () => {
       expect(root.querySelector('#today-sets')!.textContent).toContain('1 série');
       expect(root.querySelector('#today-obs')!.textContent).toContain('jour 1 sur 14');
       expect(root.querySelector('#today')!.textContent).not.toMatch(/kcal/);
+    });
+    it("le niveau et l'XP sont sur l'accueil, avec ce qui en fait gagner ; l'interrupteur de Réglages les masque", async () => {
+      const { root } = await mount(async d => {
+        await d.db.addXp({ id: 'x', dayKey: '2026-12-01', createdAt: '2026-12-01T10:00:00.000Z', kind: 'win', points: 15 });
+      });
+      expect(root.querySelector('#xp-line')!.textContent).toContain('Niveau 1 · Premier pas · 15 XP');
+      const rules = root.querySelector('#xp-rules')!.textContent!;
+      for (const t of ['qui va bien', 'Choisir un repas', 'Noter un repas', 'série de muscu']) expect(rules).toContain(t);
+      TestBed.resetTestingModule();
+      const off = await mount(async d => { await d.db.saveSettings({ showXp: false }); });
+      expect(off.root.querySelector('#xp-home')).toBeNull();
     });
     it("un point d'humeur en un tap : enregistré, « Noté à HH:MM », sans commentaire", async () => {
       const { deps, root } = await mount();

@@ -2,6 +2,7 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { dayKey } from '../../core/dates';
 import { handOffPhoto } from '../../core/meals/handoff';
+import { DAILY_CAP, XP_RULES, levelFor, totalXp } from '../../core/xp/xp';
 import { MOODS, Mood } from '../../core/types';
 import { observationState, OBSERVATION_DAYS } from '../../core/observation/period';
 import { DEPS } from '../../core/deps';
@@ -48,6 +49,20 @@ const SYNC_TEXT: Record<SyncErrorKind, string> = {
         @if (checkMsg()) { <p id="checkin-msg" role="status" class="note">{{ checkMsg() }}</p> }
         @if (todaySets()) { <p id="today-sets">Séance : {{ todaySets() }} série{{ todaySets() > 1 ? 's' : '' }} notée{{ todaySets() > 1 ? 's' : '' }}</p> }
       </section>
+
+      @if (showXp()) {
+        <section id="xp-home" class="today-card" aria-label="Niveau">
+          <p id="xp-line">Niveau {{ level().level }} · {{ level().name }} · {{ xp() }} XP</p>
+          <progress [value]="level().progress" max="1" aria-label="Progression du niveau"></progress>
+          <details>
+            <summary>Ce qui fait gagner de l'XP</summary>
+            <ul id="xp-rules" class="today-list">
+              @for (r of rules; track r.label) { <li>{{ r.label }} : +{{ r.points }}@if (r.note) { <small> ({{ r.note }})</small> }</li> }
+            </ul>
+            <p class="note">Au plus {{ cap }} XP par jour. L'XP récompense des gestes, jamais des résultats, et ne baisse jamais.</p>
+          </details>
+        </section>
+      }
 
       <section class="quick" aria-label="Noter un repas">
         <a id="quick-meal" class="big-button secondary" href="#/repas">Noter un repas</a>
@@ -132,12 +147,21 @@ export class HomeComponent implements OnInit {
   todayMeals = signal<string[]>([]);
   todaySets = signal(0);
   moods = MOODS;
+  rules = XP_RULES;
+  cap = DAILY_CAP;
+  showXp = signal(true);
+  xp = signal(0);
+  level = signal(levelFor(0));
   lastMood = signal<Mood | null>(null);
   checkMsg = signal('');
 
   async ngOnInit() {
     const today = dayKey(this.deps.now());
-    const o = observationState(await this.deps.db.getSettings(), this.deps.now());
+    const settings = await this.deps.db.getSettings();
+    this.showXp.set(settings.showXp);
+    this.xp.set(totalXp(await this.deps.db.listXp('0000-01-01', '9999-12-31')));
+    this.level.set(levelFor(this.xp()));
+    const o = observationState(settings, this.deps.now());
     this.obsDay.set(o.state === 'active' ? o.day : 0);
     const ms = await this.deps.db.listMeals(today, today);
     this.todayMeals.set(ms.sort((a, b) => (a.eatenAt ?? a.createdAt).localeCompare(b.eatenAt ?? b.createdAt)).map(m => m.text));

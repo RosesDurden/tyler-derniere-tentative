@@ -107,7 +107,7 @@ const VOICE_OPTIONS: { id: VoiceId; label: string }[] = [
 
       <section>
         <h2>XP</h2>
-        <label><input id="show-xp" type="checkbox" aria-label="Afficher l'XP sur l'écran Muscu" [checked]="showXp()" (change)="setShowXp($any($event.target).checked)" /> Afficher l'XP sur l'écran Muscu</label>
+        <label><input id="show-xp" type="checkbox" aria-label="Afficher l'XP (accueil et écran Muscu)" [checked]="showXp()" (change)="setShowXp($any($event.target).checked)" /> Afficher l'XP (accueil et écran Muscu)</label>
         <p class="note">L'XP ne baisse jamais. Tu peux la masquer quand tu veux : elle continue de s'accumuler en silence.</p>
       </section>
 

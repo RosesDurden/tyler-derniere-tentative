@@ -9,6 +9,15 @@ export const POINTS = { set: 5, session: 20, win: 15, meal: 10 } as const;
 export const MEALS_PER_DAY = 3;
 export const DAILY_CAP = 60;
 
+/** Ce qui rapporte de l'XP, en clair (affiché sur l'accueil). Des gestes, jamais des résultats. */
+export const XP_RULES: readonly { label: string; points: number; note?: string }[] = [
+  { label: 'Noter quelque chose qui va bien (Ce qui va bien)', points: POINTS.win },
+  { label: 'Choisir un repas dans la liste (Recettes, Une journée)', points: POINTS.meal, note: 'compte comme un repas noté' },
+  { label: 'Noter un repas', points: POINTS.meal, note: `les ${MEALS_PER_DAY} premiers du jour, avec ou sans chiffres` },
+  { label: 'Noter une série de muscu', points: POINTS.set },
+  { label: 'Première série du jour (une séance)', points: POINTS.session },
+];
+
 export const LEVELS: readonly { from: number; name: string }[] = [
   { from: 0, name: 'Premier pas' },
   { from: 100, name: 'En route' },
