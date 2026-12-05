@@ -26,3 +26,16 @@ describe('pantry', () => {
     expect(await suggestIdeas(deps, ['riz'])).toMatchObject({ ok: false, reason: 'invalid' });
   });
 });
+
+import { ideaFromWish } from './pantry';
+describe('ideaFromWish', () => {
+  it('une demande libre donne une seule recette, avec le nombre de portions', async () => {
+    const deps = await makeTestDeps();
+    deps.ask.mockImplementation(async (r: { messages: { content: string }[] }) => JSON.stringify({ recettes: [{ ...good.recettes[0], titre: 'Smoothie ananas cacahuète', portions: 2 }, good.recettes[0]], echo: r.messages[0].content }));
+    const r = await ideaFromWish(deps, 'un smoothie avec ananas, beurre de cacahuète');
+    expect(r.ok && r.ideas.length).toBe(1);
+    expect(r.ok && r.ideas[0]).toMatchObject({ title: 'Smoothie ananas cacahuète', portions: 2 });
+    expect(deps.ask.mock.calls[0][0].messages[0].content).toContain('ananas');
+    expect(await ideaFromWish(deps, '   ')).toMatchObject({ ok: false });
+  });
+});

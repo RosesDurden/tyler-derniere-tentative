@@ -42,14 +42,14 @@ export async function identifyPantry(deps: Deps, jpegBase64: string): Promise<{ 
 }
 
 export interface IdeaIngredient { name: string; qty: string }
-export interface Idea { title: string; minutes: number; ingredients: IdeaIngredient[]; equipment: string[]; steps: string[]; missing: string[] }
+export interface Idea { title: string; portions: number; minutes: number; ingredients: IdeaIngredient[]; equipment: string[]; steps: string[]; missing: string[] }
 
 const SUGGEST =
   "Tu proposes des recettes végétariennes simples (œufs et produits laitiers possibles, ni viande ni poisson) à partir de ce qu'il y a à la maison, " +
   "pour 4 portions (2 personnes × 2 repas), à quelqu'un qui cuisine peu : chaque ingrédient avec sa quantité précise (grammes, ml, nombre de pièces, cuillères), " +
   "le matériel, et des étapes numérotables très concrètes (découpe, feu, durée, signe que c'est prêt). Utilise surtout les aliments disponibles ; " +
   "ce qui manque (peu) va dans « manque ». Jamais de calories, de régime, de poids, de « sain » ou de « léger », aucun jugement. " +
-  'Réponds UNIQUEMENT par un JSON {"recettes":[{"titre":"…","minutes":30,"ingredients":[{"nom":"lentilles corail","quantite":"240 g"}],"materiel":["casserole"],"etapes":["…"],"manque":["…"]}]} avec 3 recettes.';
+  'Réponds UNIQUEMENT par un JSON {"recettes":[{"titre":"…","portions":4,"minutes":30,"ingredients":[{"nom":"lentilles corail","quantite":"240 g"}],"materiel":["casserole"],"etapes":["…"],"manque":["…"]}]} avec 3 recettes.';
 
 const BAD = /viande|poulet|b(œ|oe)uf|porc|jambon|lardon|bacon|saucisse|poisson|thon|saumon|crevette|anchois|dinde|canard|agneau|veau|chorizo|merguez|surimi|cabillaud|sardine|maquereau|calori|kcal|régime|minceur|détox|culpab|poids|maigr|tricher|craquer|interdit/i;
 const str = (v: unknown, n: number) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
@@ -70,7 +70,7 @@ export function parseIdeas(raw: string): Idea[] | null {
       const name = str((x as Record<string, unknown>)['nom'], 80), qty = str((x as Record<string, unknown>)['quantite'], 40);
       return name ? [{ name, qty }] : [];
     }).slice(0, 25);
-    const idea: Idea = { title: str(o['titre'], 120), minutes: Math.min(240, Math.max(1, Math.round(Number(o['minutes']) || 30))), ingredients,
+    const idea: Idea = { title: str(o['titre'], 120), portions: Math.min(12, Math.max(1, Math.round(Number(o['portions']) || 4))), minutes: Math.min(240, Math.max(1, Math.round(Number(o['minutes']) || 30))), ingredients,
       equipment: strs(o['materiel'], 12, 60), steps: strs(o['etapes'], 14, 400), missing: strs(o['manque'], 12, 60) };
     if (!idea.title || idea.ingredients.length < 2 || idea.steps.length < 2) continue;
     if (BAD.test(JSON.stringify(idea))) continue;
@@ -86,6 +86,24 @@ export async function suggestIdeas(deps: Deps, pantry: string[]): Promise<{ ok: 
       messages: [{ role: 'user', content: `Aliments disponibles : ${pantry.join(', ')}.` }],
     });
     const ideas = parseIdeas(raw);
+    return ideas && ideas.length ? { ok: true, ideas } : { ok: false, reason: 'invalid' };
+  } catch (e) { return fail(e); }
+}
+
+const WISH =
+  "Tu proposes UNE recette végétarienne simple (œufs et produits laitiers possibles, ni viande ni poisson) qui répond à la demande de la personne, " +
+  "en utilisant les ingrédients qu'elle cite (tu peux ajouter le minimum nécessaire : liquide, assaisonnement…). Pour 4 portions, sauf si la demande précise un autre nombre. " +
+  "La personne cuisine peu : chaque ingrédient avec sa quantité précise (grammes, ml, pièces, cuillères), le matériel, et des étapes très concrètes (découpe, feu, durée, signe que c'est prêt). " +
+  "Jamais de calories, de régime, de poids, de « sain » ou de « léger », aucun jugement. " +
+  'Réponds UNIQUEMENT par un JSON {"recettes":[{"titre":"…","portions":4,"minutes":10,"ingredients":[{"nom":"ananas","quantite":"400 g"}],"materiel":["blender"],"etapes":["…"],"manque":["…"]}]} avec une seule recette.';
+
+/** Une recette à partir d'une demande libre : « un smoothie avec ananas et beurre de cacahuète ». */
+export async function ideaFromWish(deps: Deps, wish: string): Promise<{ ok: true; ideas: Idea[] } | Fail> {
+  const text = wish.trim().slice(0, 600);
+  if (!text) return { ok: false, reason: 'invalid' };
+  try {
+    const raw = await deps.ask({ model: MODEL_COACH, system: WISH, maxTokens: 2000, messages: [{ role: 'user', content: text }] });
+    const ideas = parseIdeas(raw)?.slice(0, 1);
     return ideas && ideas.length ? { ok: true, ideas } : { ok: false, reason: 'invalid' };
   } catch (e) { return fail(e); }
 }

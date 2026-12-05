@@ -140,3 +140,5 @@ Sur l'accueil, les quêtes d'XP déjà accomplies aujourd'hui sont barrées.
 ## Repères par jour et total estimé
 
 Réglages → « Fourchettes de repères » : énergie (2000–2300 kcal par défaut), glucides (200–220 g), protéines (100–130 g), lipides (70–90 g), modifiables. Chaque estimation de repas renvoie maintenant aussi des macros ; l'accueil et l'écran Repas affichent le total estimé du jour face à ces repères (ton neutre : « en dessous / dans / au-dessus du repère », sans alerte, sans compensation). Les repas issus d'une recette sont estimés automatiquement (une portion, avec ses quantités) ; sinon ils restent dans « À estimer ». Les repères et les macros font partie de la sauvegarde et de la synchronisation. Le poids n'est pas suivi.
+
+Sur le même écran (`#/frigo`), « Une envie précise ? » : on écrit ce qu'on veut et avec quoi (« un smoothie avec ananas et beurre de cacahuète ») et l'appli propose une recette complète (quantités, matériel, étapes), pour 4 portions sauf demande contraire.

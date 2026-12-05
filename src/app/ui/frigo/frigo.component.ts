@@ -1,7 +1,7 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { DEPS } from '../../core/deps';
 import { fileToJpegBase64 } from '../../core/meals/photo';
-import { Idea, identifyPantry, loadPantry, mergeNames, savePantry, suggestIdeas } from '../../core/pantry';
+import { Idea, ideaFromWish, identifyPantry, loadPantry, mergeNames, savePantry, suggestIdeas } from '../../core/pantry';
 import { portionText } from '../../core/meals/portion';
 import { estimateAndStore, saveMeal } from '../../core/meals/estimate';
 import { awardForMeal } from '../../core/xp/xp';
@@ -16,6 +16,14 @@ interface Row { name: string; keep: boolean }
       <a href="#/">← Accueil</a>
       <h1>Frigo, cellier, placard</h1>
       <p class="note">Photographie ce que tu as (plusieurs photos possibles : frigo, cellier, placard). Je repère les aliments, tu corriges, puis je te propose des recettes végétariennes pour 4 portions. Les photos ne sont pas conservées.</p>
+      <section id="wish-box">
+        <h2>Une envie précise ?</h2>
+        <label>Dis-moi ce que tu veux et avec quoi
+          <textarea #wish id="wish" rows="3" maxlength="600" placeholder="Ex. : j'aimerais me faire un smoothie avec ananas et beurre de cacahuète"></textarea>
+        </label>
+        <button id="wish-go" type="button" [disabled]="busy()" (click)="fromWish(wish.value)">Me proposer une recette</button>
+      </section>
+      <h2>Ou à partir de ce que j'ai</h2>
       <div class="actions">
         <button id="pantry-take" type="button" (click)="cam.click()">Prendre une photo</button>
         <button id="pantry-pick" type="button" (click)="lib.click()">Choisir une photo</button>
@@ -42,7 +50,7 @@ interface Row { name: string; keep: boolean }
       @for (i of ideas(); track i.title) {
         <article class="idea">
           <h3>{{ i.title }} <small>{{ i.minutes }} min</small></h3>
-          <p class="note">Pour 4 portions (2 personnes × 2 repas).</p>
+          <p class="note">Pour {{ i.portions }} portion{{ i.portions > 1 ? 's' : '' }}{{ i.portions === 4 ? ' (2 personnes × 2 repas)' : '' }}.</p>
           <h4>Ingrédients</h4>
           <ul class="ingredients">@for (g of i.ingredients; track g.name) { <li>{{ g.qty ? g.qty + ' · ' : '' }}{{ g.name }}</li> }</ul>
           @if (i.missing.length) { <p class="missing"><strong>À acheter :</strong> {{ i.missing.join(', ') }}.</p> }
@@ -99,6 +107,15 @@ export class FrigoComponent implements OnInit {
     this.busy.set(false);
     if (r.ok) this.ideas.set(r.ideas);
     else this.hint.set(r.reason === 'invalid' ? "Je n'ai pas pu lire les recettes proposées : réessaie." : failText(r));
+  }
+
+  async fromWish(text: string) {
+    if (!text.trim()) { this.hint.set("Écris d'abord ce que tu aimerais, par exemple « un smoothie avec ananas et beurre de cacahuète »."); return; }
+    this.busy.set(true); this.hint.set(''); this.ideas.set([]);
+    const r = await ideaFromWish(this.deps, text);
+    this.busy.set(false);
+    if (r.ok) this.ideas.set(r.ideas);
+    else this.hint.set(r.reason === 'invalid' ? "Je n'ai pas pu lire la recette proposée : réessaie." : failText(r));
   }
 
   async log(i: Idea) {

@@ -17,7 +17,7 @@ type Tab = CategoryId | 'favoris';
       <a href="#/">← Accueil</a>
       <h1>Recettes</h1>
       <p class="note">Des idées végétariennes, pas des règles : tu choisis ce qui te plaît, et tu manges à ta faim.</p>
-      <p><a id="plan-link" href="#/plan">Une journée d'idées</a></p>
+      <p><a id="plan-link" href="#/plan">Une journée d'idées</a> · <a id="wish-link" href="#/frigo">Une recette sur mesure (avec mes ingrédients)</a></p>
       <div class="chips" role="group" aria-label="Moment du repas">
         @for (c of categories; track c.id) {
           <button type="button" class="cat-choice" [attr.data-id]="c.id" [attr.aria-pressed]="cat() === c.id" (click)="choose(c.id)">{{ c.label }}</button>
