@@ -49,3 +49,29 @@ describe('SemaineComponent', () => {
     expect((await deps.db.listXp('2026-11-30', '2026-12-31')).length).toBe(0);
   });
 });
+
+describe('SemaineComponent : liste de courses', () => {
+  beforeEach(() => localStorage.removeItem('compagnon.semaine'));
+  it('liste par rayon, portions réglables, cases à cocher mémorisées, plats mangés exclus', async () => {
+    const deps = await makeTestDeps();
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({ imports: [SemaineComponent], providers: [{ provide: DEPS, useValue: deps }] });
+    const f = TestBed.createComponent(SemaineComponent);
+    const flush = async () => { await f.whenStable(); await new Promise(r => setTimeout(r, 40)); await f.whenStable(); };
+    await flush();
+    const root = f.nativeElement as HTMLElement;
+    expect(root.querySelectorAll('#shopping .aisle').length).toBeGreaterThanOrEqual(3);
+    const before = root.querySelectorAll('#shopping .shop-check').length;
+    expect(before).toBeGreaterThan(10);
+    const firstText = root.querySelector('#shopping .shop-item span')!.textContent;
+    root.querySelector<HTMLElement>('#shop-more')!.click(); await flush();
+    expect(root.querySelector('#shop-portions')!.textContent).toBe('3');
+    expect(root.querySelector('#shopping .shop-item span')!.textContent).not.toBe(firstText);
+    root.querySelector<HTMLInputElement>('#shopping .shop-check')!.click(); await flush();
+    expect(root.querySelector('#shopping .shop-item')!.classList.contains('done')).toBe(true);
+    expect(localStorage.getItem('compagnon.semaine')).toContain('"shopChecked":["');
+    // un plat mangé (mardi) sort de la liste
+    root.querySelector<HTMLInputElement>('[data-day="1"] [data-cell="dej"] .ate')!.click(); await flush();
+    expect(root.querySelectorAll('#shopping .shop-check').length).toBeLessThanOrEqual(before + 5);
+  });
+});

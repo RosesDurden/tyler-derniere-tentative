@@ -64,8 +64,8 @@ export function candidate(weekStart: string, dow: number, e: Entry, k: number): 
 }
 const acceptable = (r: Recipe, e: Entry) => !hasEgg(r) && (!e.main || isSubstantial(r));
 
-export interface WeekState { days: DayPrefs[]; offsets: Record<string, number>; eaten: Record<string, string> }
-export const emptyWeek = (): WeekState => ({ days: DAY_NAMES.map(() => ({ telework: false, gym: false })), offsets: {}, eaten: {} });
+export interface WeekState { days: DayPrefs[]; offsets: Record<string, number>; eaten: Record<string, string>; shopPortions: number; shopChecked: string[] }
+export const emptyWeek = (): WeekState => ({ days: DAY_NAMES.map(() => ({ telework: false, gym: false })), offsets: {}, eaten: {}, shopPortions: 2, shopChecked: [] });
 export const cellKey = (dow: number, id: string) => `${dow}:${id}`;
 
 /** Les plats de la semaine : pas de répétition d'un même plat dans la semaine. */

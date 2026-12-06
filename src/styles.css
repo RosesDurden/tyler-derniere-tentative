@@ -230,9 +230,9 @@ progress::-moz-progress-bar { background: linear-gradient(90deg, var(--calm), va
 .quick, .sync-home { margin: .6rem 0; padding: 0; background: none; border: 0; box-shadow: none; }
 
 /* Semaine à venir */
-.week-day { margin: 1rem 0; padding: 1rem; border-radius: 18px; background: var(--card); border: 1px solid var(--line); }
-.week-day h2 { margin: 0 0 .6rem; font-size: 1.15rem; }
-.week-day h2 small { display: block; font-size: .8rem; font-weight: 400; color: var(--muted); letter-spacing: .04em; }
+.week-day, .week-shop { margin: 1rem 0; padding: 1rem; border-radius: 18px; background: var(--card); border: 1px solid var(--line); }
+.week-day h2, .week-shop h2 { margin: 0 0 .6rem; font-size: 1.15rem; }
+.week-day h2 small, .week-shop h2 small { display: block; font-size: .8rem; font-weight: 400; color: var(--muted); letter-spacing: .04em; }
 .day-toggles { display: flex; gap: .5rem; flex-wrap: wrap; margin-bottom: .75rem; }
 .toggle, .eat { display: inline-flex; align-items: center; gap: .45rem; padding: .4rem .8rem; border-radius: 999px; background: rgba(255,255,255,.08); cursor: pointer; font-size: .92rem; }
 .toggle input, .eat input { width: 1.15rem; height: 1.15rem; accent-color: var(--calm); margin: 0; }
@@ -296,3 +296,12 @@ button[data-busy]::after, .big-button[data-busy]::after { content: ''; position:
 .panel-actions button { margin: 0; font-size: .9rem; padding: .45rem .9rem; }
 .panel-actions .delete-meal { margin-left: auto; }
 .re-hint { margin: .5rem 0 0; }
+
+/* Liste de courses */
+.toggle-label { color: var(--muted); font-size: .92rem; }
+.step { width: 2.4rem; min-height: 2.4rem; padding: 0; margin: 0; border-radius: 999px; font-size: 1.2rem; }
+.aisle { margin: 1rem 0 .3rem; font-size: .75rem; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-weight: 600; }
+.shop-list { list-style: none; margin: 0; padding: 0; }
+.shop-item { display: flex; align-items: center; gap: .6rem; padding: .45rem 0; border-top: 1px solid var(--line); cursor: pointer; }
+.shop-item input { width: 1.2rem; height: 1.2rem; accent-color: var(--calm); margin: 0; flex: none; }
+.shop-item.done span { text-decoration: line-through; opacity: .5; }

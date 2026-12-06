@@ -7,6 +7,7 @@ import { portionText } from '../../core/meals/portion';
 import { estimateAndStore, saveMeal } from '../../core/meals/estimate';
 import { awardForMeal } from '../../core/xp/xp';
 import { Recipe } from '../../core/recipes';
+import { ShopGroup, shoppingList, shoppingText } from '../../core/week/shopping';
 
 const TYPE_LABEL = { teletravail: 'Télétravail', bureau: 'Bureau', libre: 'Jour libre' } as const;
 
@@ -49,6 +50,26 @@ const TYPE_LABEL = { teletravail: 'Télétravail', bureau: 'Bureau', libre: 'Jou
           </ol>
         </section>
       }
+      <section id="shopping" class="week-shop">
+        <h2>Liste de courses <small>pour les plats choisis, ceux déjà mangés ou passés exclus</small></h2>
+        <div class="day-toggles">
+          <span class="toggle-label">Portions par plat</span>
+          <button type="button" id="shop-less" class="step" aria-label="Une portion de moins" [disabled]="shopPortions() <= 1" (click)="setShopPortions(shopPortions() - 1)">−</button>
+          <strong id="shop-portions">{{ shopPortions() }}</strong>
+          <button type="button" id="shop-more" class="step" aria-label="Une portion de plus" [disabled]="shopPortions() >= 8" (click)="setShopPortions(shopPortions() + 1)">+</button>
+        </div>
+        <p class="note">2 portions = toi et une autre personne, pour chaque plat prévu. Ajuste selon ce que tu cuisines en double.</p>
+        @for (g of shopping(); track g.aisle) {
+          <h3 class="aisle">{{ g.aisle }}</h3>
+          <ul class="shop-list">
+            @for (it of g.items; track it.key) {
+              <li><label class="shop-item" [class.done]="isChecked(it.key)"><input type="checkbox" class="shop-check" [checked]="isChecked(it.key)" (change)="toggleShop(it.key)" /><span>{{ it.text }}</span></label></li>
+            }
+          </ul>
+        } @empty { <p class="note">Rien à acheter : tous les plats sont déjà mangés ou passés.</p> }
+        @if (shopping().length) { <button type="button" id="shop-copy" (click)="copyShop()">Copier la liste</button> }
+        @if (copyMsg()) { <p id="shop-msg" class="note" role="status">{{ copyMsg() }}</p> }
+      </section>
     </main>
   `,
 })
@@ -58,6 +79,24 @@ export class SemaineComponent implements OnInit {
   private st = signal<WeekState>(loadWeek(''));
   weekStart = signal('');
   table = signal<{ dow: number; name: string; date: string; type: string; prefs: WeekState['days'][number]; future: boolean; cells: { entry: { id: string; time: string; label: string }; recipe: Recipe | null; eaten: string | undefined }[] }[]>([]);
+
+  shopping = signal<ShopGroup[]>([]);
+  shopPortions = signal(2);
+  copyMsg = signal('');
+  isChecked(k: string) { return this.st().shopChecked.includes(k); }
+  toggleShop(k: string) {
+    const st = this.st();
+    this.commit({ ...st, shopChecked: st.shopChecked.includes(k) ? st.shopChecked.filter(x => x !== k) : [...st.shopChecked, k] });
+  }
+  setShopPortions(n: number) { this.commit({ ...this.st(), shopPortions: Math.min(8, Math.max(1, n)) }); }
+  async copyShop() {
+    const text = shoppingText(this.shopping(), new Set(this.st().shopChecked));
+    try {
+      if (navigator.share) await navigator.share({ title: 'Liste de courses', text });
+      else await navigator.clipboard.writeText(text);
+      this.copyMsg.set('Liste copiée (sans ce qui est déjà coché).');
+    } catch { this.copyMsg.set("Je n'ai pas pu copier la liste : sélectionne le texte à la main."); }
+  }
 
   ngOnInit() { this.setNext(false); }
 
@@ -72,6 +111,10 @@ export class SemaineComponent implements OnInit {
   private render() {
     const ws = this.weekStart(), st = this.st(), today = dayKey(this.deps.now());
     const grid = buildWeek(ws, st);
+    const wanted: Recipe[] = [];
+    grid.forEach((cells, dow) => { if (addDaysKey(ws, dow) < today) return; for (const c of cells) if (c.recipe && !st.eaten[cellKey(dow, c.entry.id)]) wanted.push(c.recipe); });
+    this.shopPortions.set(st.shopPortions);
+    this.shopping.set(shoppingList(wanted, st.shopPortions));
     this.table.set(grid.map((cells, dow) => {
       const key = addDaysKey(ws, dow);
       return { dow, name: DAY_NAMES[dow], date: key.slice(8) + '/' + key.slice(5, 7), type: TYPE_LABEL[dayType(dow, st.days[dow])], prefs: st.days[dow], future: key > today,
