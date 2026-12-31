@@ -44,21 +44,3 @@ describe('FrigoComponent', () => {
   });
 });
 
-describe('FrigoComponent : envie précise', () => {
-  it('une demande libre affiche une recette ; une demande vide invite à écrire', async () => {
-    const deps = await makeTestDeps();
-    deps.ask.mockImplementation(async () => JSON.stringify({ recettes: [{ titre: 'Smoothie ananas cacahuète', portions: 2, minutes: 5, ingredients: [{ nom: 'ananas', quantite: '300 g' }, { nom: 'beurre de cacahuète', quantite: '2 c. à soupe' }], materiel: ['blender'], etapes: ['Coupe.', 'Mixe.'], manque: [] }] }));
-    TestBed.resetTestingModule();
-    TestBed.configureTestingModule({ imports: [FrigoComponent], providers: [{ provide: DEPS, useValue: deps }] });
-    const f = TestBed.createComponent(FrigoComponent);
-    const flush = async () => { await f.whenStable(); await new Promise(r => setTimeout(r, 40)); await f.whenStable(); };
-    await flush();
-    const root = f.nativeElement as HTMLElement;
-    root.querySelector<HTMLElement>('#wish-go')!.click(); await flush();
-    expect(root.querySelector('#pantry-hint')!.textContent).toContain('smoothie');
-    root.querySelector<HTMLTextAreaElement>('#wish')!.value = 'un smoothie avec ananas, beurre de cacahuète';
-    root.querySelector<HTMLElement>('#wish-go')!.click(); await flush();
-    expect(root.querySelector('.idea h3')!.textContent).toContain('Smoothie ananas cacahuète');
-    expect(root.querySelector('.idea .note')!.textContent).toContain('2 portions');
-  });
-});

@@ -6,6 +6,7 @@ import { DAILY_CAP, XP_RULES, levelFor, questsDone, totalXp } from '../../core/x
 import { MOODS, Meal, Mood, Targets } from '../../core/types';
 import { DEFAULT_TARGETS } from '../../core/meals/totals';
 import { DayTotalsComponent } from '../totals/day-totals.component';
+import { RecipeWishComponent } from '../recipe-wish/recipe-wish.component';
 import { observationState, OBSERVATION_DAYS } from '../../core/observation/period';
 import { DEPS } from '../../core/deps';
 import { SyncError, SyncErrorKind, syncNow } from '../../core/sync/gist';
@@ -24,7 +25,7 @@ const SYNC_TEXT: Record<SyncErrorKind, string> = {
 
 @Component({
   selector: 'app-home',
-  imports: [DayTotalsComponent],
+  imports: [DayTotalsComponent, RecipeWishComponent],
   template: `
     <main class="screen home">
       <header class="brand">
@@ -36,6 +37,8 @@ const SYNC_TEXT: Record<SyncErrorKind, string> = {
         <a id="help-tonight" class="big-button" href="#/coach">Ça ne va pas ce soir</a>
         <p class="hero-sub">Je suis là. Tu n'as rien à faire de particulier.</p>
       </section>
+
+      <app-recipe-wish />
 
       <section id="today" class="today-card" aria-label="Aujourd'hui">
         <h2>Aujourd'hui</h2>

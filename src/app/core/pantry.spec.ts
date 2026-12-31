@@ -37,5 +37,7 @@ describe('ideaFromWish', () => {
     expect(r.ok && r.ideas[0]).toMatchObject({ title: 'Smoothie ananas cacahuète', portions: 2 });
     expect(deps.ask.mock.calls[0][0].messages[0].content).toContain('ananas');
     expect(await ideaFromWish(deps, '   ')).toMatchObject({ ok: false });
+    await ideaFromWish(deps, 'pancakes', { carbs: 40, protein: 30, fat: 10 });
+    expect(deps.ask.mock.calls.at(-1)![0].messages[0].content).toContain('Objectif par portion : environ 40 g de glucides, 30 g de protéines, 10 g de lipides');
   });
 });
